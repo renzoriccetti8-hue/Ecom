@@ -1,0 +1,930 @@
+<title>Pocket Ads Manager</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: one phone-width column. Sticky account bar, date strip, account totals, daily chart, then the campaign / ad set / ad list. */
+:root {
+  --bg: #f4f5f9;
+  --surface: #ffffff;
+  --surface-2: #eceef4;
+  --line: #dde0ea;
+  --fg: #141722;
+  --muted: #5b6273;
+  --accent: #4352d4;
+  --accent-ink: #ffffff;
+  --accent-soft: #e6e8fb;
+  --bar: #4352d4;
+  --bar-dim: #c3c8f2;
+  --good: #11804a;  --good-bg: #ddf3e6;
+  --warn: #9a5800;  --warn-bg: #fcefd8;
+  --bad: #bf3329;   --bad-bg: #fbe3e0;
+  --off: #6e7486;   --off-bg: #eaecf1;
+  --shadow: 0 1px 2px rgba(20, 23, 34, .06);
+  --font-ui: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-num: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d0f15; --surface: #161922; --surface-2: #1e222e; --line: #2a2f3d;
+    --fg: #e8eaf2; --muted: #969db0; --accent: #8390ff; --accent-ink: #0d0f15; --accent-soft: #23284a;
+    --bar: #8390ff; --bar-dim: #353c66;
+    --good: #52c98d; --good-bg: #13301f; --warn: #e8aa4e; --warn-bg: #33260e;
+    --bad: #ff7d71; --bad-bg: #3b1916; --off: #8b91a3; --off-bg: #232733;
+    --shadow: none; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d0f15; --surface: #161922; --surface-2: #1e222e; --line: #2a2f3d;
+  --fg: #e8eaf2; --muted: #969db0; --accent: #8390ff; --accent-ink: #0d0f15; --accent-soft: #23284a;
+  --bar: #8390ff; --bar-dim: #353c66;
+  --good: #52c98d; --good-bg: #13301f; --warn: #e8aa4e; --warn-bg: #33260e;
+  --bad: #ff7d71; --bad-bg: #3b1916; --off: #8b91a3; --off-bg: #232733;
+  --shadow: none; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-ui); font-size: 15px; line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap {
+  max-width: 640px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 48px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.wrap > *, .stack > * { min-width: 0; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+/* Top bar */
+.topbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg);
+  display: flex; align-items: center; gap: 10px; padding-block: 12px 8px;
+}
+.brand { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.brand .label { color: var(--accent); }
+.acct-select {
+  appearance: none; -webkit-appearance: none;
+  background: transparent; border: 0; padding: 0 22px 0 0; margin: 0;
+  font-size: 19px; font-weight: 800; letter-spacing: -.02em;
+  max-width: 100%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 9px) 55%, calc(100% - 4px) 55%;
+  background-size: 5px 5px; background-repeat: no-repeat;
+}
+.icon-btn {
+  flex: none; width: 42px; height: 42px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow);
+  display: grid; place-items: center;
+}
+.icon-btn svg { width: 19px; height: 19px; stroke: var(--fg); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn.spin svg { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Date strip */
+.chips { display: flex; gap: 6px; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding: 2px 4px; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  border-radius: 999px; padding: 7px 13px; font-size: 13.5px; font-weight: 600; white-space: nowrap;
+}
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.fresh { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+/* Notices */
+.notice { border-radius: 12px; padding: 12px 14px; font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
+.notice.warn { background: var(--warn-bg); color: var(--warn); }
+.notice.bad { background: var(--bad-bg); color: var(--bad); }
+.notice.info { background: var(--accent-soft); color: var(--fg); }
+.notice b { font-weight: 700; }
+.notice .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn {
+  border: 0; border-radius: 10px; padding: 9px 14px; font-weight: 700; font-size: 14px;
+  background: var(--accent); color: var(--accent-ink);
+}
+.btn.ghost { background: transparent; color: inherit; border: 1px solid currentColor; }
+.btn.danger { background: var(--bad); color: #fff; }
+.btn[disabled] { opacity: .55; }
+
+/* Totals */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.hero { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.hero .spent { font-size: clamp(30px, 10vw, 42px); font-weight: 600; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-side { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat .v { font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.mini .v { font-size: 14.5px; }
+@media (max-width: 380px) { .mini, .hero-side { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Chart */
+.chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.readout { font-size: 13px; color: var(--muted); }
+.readout b { color: var(--fg); font-weight: 700; }
+.chart svg { display: block; width: 100%; height: auto; max-width: 100%; }
+.chart .axis { fill: var(--muted); font-family: var(--font-num); font-size: 10px; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .b { fill: var(--bar-dim); }
+.chart .b.sel { fill: var(--bar); }
+.chart .hit { fill: transparent; cursor: pointer; }
+
+/* Level tabs */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface-2); border-radius: 12px; padding: 4px; gap: 4px; }
+.seg button { border: 0; background: transparent; border-radius: 9px; padding: 9px 4px; font-weight: 700; font-size: 14px; color: var(--muted); }
+.seg button[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow); }
+.crumbs { display: flex; gap: 6px; flex-wrap: wrap; }
+.crumb { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; border: 1px solid var(--line); background: var(--accent-soft); border-radius: 999px; padding: 5px 6px 5px 11px; font-size: 13px; font-weight: 600; }
+.crumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.crumb button { border: 0; background: transparent; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); font-size: 15px; line-height: 1; flex: none; }
+.filters { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.filters .chips { flex: 1 1 auto; min-width: 0; }
+.sort {
+  appearance: none; -webkit-appearance: none; border: 1px solid var(--line); background: var(--surface);
+  border-radius: 999px; padding: 7px 28px 7px 12px; font-size: 13px; font-weight: 600;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 52%, calc(100% - 10px) 52%; background-size: 5px 5px; background-repeat: no-repeat;
+}
+
+/* Rows */
+.list { display: flex; flex-direction: column; gap: 10px; }
+.row { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.row.dim { opacity: .62; }
+.row-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; }
+.row-title { border: 0; background: transparent; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.row-title .n { font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.row-title .n .go { color: var(--muted); font-weight: 600; }
+.row-title .sub { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill.good { color: var(--good); background: var(--good-bg); }
+.pill.warn { color: var(--warn); background: var(--warn-bg); }
+.pill.bad { color: var(--bad); background: var(--bad-bg); }
+.pill.off { color: var(--off); background: var(--off-bg); }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; margin: 0; }
+.kpis div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.kpis dt { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpis dd { margin: 0; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpis dd small { display: block; font-family: var(--font-ui); font-size: 11px; font-weight: 600; color: var(--muted); white-space: normal; line-height: 1.25; }
+.kpis.more { padding-top: 12px; border-top: 1px dashed var(--line); }
+@media (max-width: 380px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.row-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.link-btn { border: 0; background: transparent; padding: 4px 0; font-size: 13px; font-weight: 700; color: var(--accent); }
+
+/* Switch */
+.switch { position: relative; width: 46px; height: 28px; flex: none; margin-top: 1px; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--off-bg); border: 1px solid var(--line); transition: background .15s; }
+.switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s; }
+.switch input:checked + span { background: var(--accent); border-color: var(--accent); }
+.switch input:checked + span::after { transform: translateX(18px); }
+.switch input:disabled + span { opacity: .45; }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Skeleton + empty */
+.skel { height: 118px; border-radius: var(--r); background: linear-gradient(90deg, var(--surface) 0%, var(--surface-2) 50%, var(--surface) 100%); background-size: 200% 100%; animation: sh 1.2s ease-in-out infinite; border: 1px solid var(--line); }
+.skel.sm { height: 16px; width: 60%; border: 0; border-radius: 6px; }
+@keyframes sh { to { background-position: -200% 0; } }
+.empty { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 14px; }
+.more-btn { align-self: center; }
+.foot { font-size: 12.5px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; }
+.foot a { color: var(--accent); font-weight: 700; }
+
+/* Sheet + toast */
+.scrim { position: fixed; inset: 0; background: rgba(8, 10, 16, .45); z-index: 20; }
+.sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
+  background: var(--surface); border-radius: 20px 20px 0 0; border-top: 1px solid var(--line);
+  padding: 20px max(18px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+  display: flex; flex-direction: column; gap: 12px; max-width: 640px; margin: 0 auto;
+}
+.sheet h2 { margin: 0; font-size: 18px; letter-spacing: -.01em; text-wrap: balance; overflow-wrap: anywhere; }
+.sheet p { margin: 0; color: var(--muted); font-size: 14px; }
+.sheet .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.sheet .actions .btn { padding: 13px; font-size: 15px; }
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 30;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  background: var(--fg); color: var(--bg); border-radius: 12px; padding: 11px 16px; font-size: 14px; font-weight: 600;
+  max-width: calc(100% - 32px); box-shadow: 0 6px 20px rgba(0,0,0,.25);
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <span class="label">Pocket Ads Manager</span>
+      <select id="acct" class="acct-select" aria-label="Ad account"><option>Loading accounts…</option></select>
+    </div>
+    <button id="refresh" class="icon-btn" aria-label="Refresh">
+      <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+    </button>
+  </header>
+
+  <div id="pageNotice" hidden></div>
+
+  <div id="main" class="stack">
+    <nav class="chips" id="presets" aria-label="Date range"></nav>
+    <div id="acctNotice" hidden></div>
+
+    <section class="panel" aria-labelledby="totalsLbl">
+      <div class="chart-head">
+        <span class="label" id="totalsLbl">Account totals</span>
+        <span class="fresh" id="freshTotals"></span>
+      </div>
+      <div id="totals"></div>
+    </section>
+
+    <section class="panel chart" id="chartPanel" aria-labelledby="chartLbl">
+      <div class="chart-head">
+        <span class="label" id="chartLbl">Daily spend</span>
+        <span class="readout" id="readout"></span>
+      </div>
+      <div id="chart"></div>
+    </section>
+
+    <div class="seg" role="tablist" aria-label="Level">
+      <button role="tab" id="tab-campaign" data-level="campaign">Campaigns</button>
+      <button role="tab" id="tab-adset" data-level="adset">Ad sets</button>
+      <button role="tab" id="tab-ad" data-level="ad">Ads</button>
+    </div>
+    <div class="crumbs" id="crumbs" hidden></div>
+    <div class="filters">
+      <div class="chips" id="statusChips" aria-label="Show"></div>
+      <select id="sort" class="sort" aria-label="Sort by">
+        <option value="amount_spent_descending">Most spent</option>
+        <option value="results_descending">Most results</option>
+        <option value="cost_per_result_ascending">Cheapest result</option>
+        <option value="purchase_roas_descending">Best ROAS</option>
+        <option value="impressions_descending">Most impressions</option>
+        <option value="ctr_descending">Best CTR</option>
+      </select>
+    </div>
+    <div class="fresh" id="freshList"></div>
+    <div class="list" id="list"></div>
+    <button id="loadMore" class="btn ghost more-btn" hidden>Load more</button>
+
+    <footer class="foot">
+      <span>Live from your Meta Ads connection. Numbers use each ad's own attribution setting, in the account's time zone.</span>
+      <a id="amLink" href="https://adsmanager.facebook.com/" target="_blank" rel="noopener">Open the full Ads Manager on the web</a>
+    </footer>
+  </div>
+</div>
+
+<div id="scrim" class="scrim" hidden></div>
+<div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <h2 id="sheetTitle"></h2>
+  <p id="sheetBody"></p>
+  <div class="actions">
+    <button id="sheetCancel" class="btn ghost">Cancel</button>
+    <button id="sheetOk" class="btn">Confirm</button>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+  var SERVER = "Meta Ads";
+  var PRESETS = [["today","Today"],["yesterday","Yesterday"],["last_7d","7 days"],["last_14d","14 days"],["last_30d","30 days"],["this_month","This month"],["last_month","Last month"],["maximum","Lifetime"]];
+  var STATUS = [["all","All"],["active","On"],["off","Off"],["spend","Had spend"]];
+  var METRICS = ["amount_spent","results","cost_per_result","purchase_roas","omni_purchase","omni_purchase_values","impressions","reach","cpm","ctr","cpc","link_click","frequency"];
+  var LEVEL_FIELDS = {
+    campaign: ["id","name","status","effective_status","delivery","objective","daily_budget","lifetime_budget"],
+    adset: ["id","name","status","effective_status","delivery","campaign_id","campaign_name","daily_budget","lifetime_budget"],
+    ad: ["id","name","status","effective_status","delivery","campaign_id","campaign_name","adset_id","adset_name"]
+  };
+  var SUMMARY_FIELDS = ["amount_spent","omni_purchase","omni_purchase_values","purchase_roas","impressions","reach","cpm","ctr","cpc","link_click","omni_add_to_cart","omni_initiated_checkout"];
+  var ENTITY_TYPE = { campaign: "campaign", adset: "ad_set", ad: "ad" };
+  var LEVEL_WORD = { campaign: "campaign", adset: "ad set", ad: "ad" };
+  var AUTHZ = { needs_reauth: 1, server_not_connected: 1, blocked_by_policy: 1, approval_required: 1, not_in_manifest: 1, selection_required: 1, not_granted: 1, capability_disabled: 1, capability_removed: 1 };
+  var WATCH_OPTS = { cache: { staleTime: 60000, gcTime: 7 * 86400000 }, refetchInterval: 300000 };
+  var PAGE = 25;
+
+  var $ = function (id) { return document.getElementById(id); };
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem("pam:" + k); localStorage.setItem("pam:" + k, v); } catch (e) { return null; } }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  // One stable conversation id per browser, so cached reads replay instantly on reopen.
+  var convId = store("conv");
+  if (!/^[A-Za-z0-9]{20}$/.test(convId || "")) {
+    var abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"; convId = "";
+    for (var i = 0; i < 20; i++) convId += abc[Math.floor(Math.random() * abc.length)];
+    store("conv", convId);
+  }
+  function base(job) { return { client_conversation_id: convId, advertiser_job: job || "report_measure_or_look_up" }; }
+
+  var S = {
+    mcp: null, accounts: [], acct: null, currency: "USD",
+    preset: store("preset") || "last_7d",
+    level: store("level") || "campaign",
+    status: store("status") || "all",
+    sort: store("sort") || "amount_spent_descending",
+    campaign: null, adset: null,
+    list: { rows: [], extra: [], cursor: null, loaded: false, error: null, at: 0, stale: false },
+    totals: { row: null, error: null, at: 0, stale: false },
+    chart: { rows: [], error: null, sel: -1, loaded: false },
+    expanded: {}, pending: {}
+  };
+  if (!PRESETS.some(function (p) { return p[0] === S.preset; })) S.preset = "last_7d";
+  if (!LEVEL_FIELDS[S.level]) S.level = "campaign";
+
+  // ---------- parsing ----------
+  function payloadOf(res) {
+    var p = res && res.payload !== undefined ? res.payload : res;
+    if (typeof p === "string") { try { p = JSON.parse(p); } catch (e) { throw { code: "tool_error", message: p }; } }
+    if (p && typeof p === "object" && !Array.isArray(p) && p.error && !p.ad_entities && !p.ad_accounts) {
+      throw { code: "tool_error", message: typeof p.error === "string" ? p.error : (p.error.message || JSON.stringify(p.error)) };
+    }
+    return p;
+  }
+  function listFrom(p, key) {
+    if (!p || typeof p !== "object") return [];
+    var v = p[key];
+    if (typeof v === "string") { try { v = JSON.parse(v); } catch (e) { v = []; } }
+    return Array.isArray(v) ? v : [];
+  }
+  function num(v) {
+    if (v == null) return null;
+    if (typeof v === "object") {
+      if (Array.isArray(v.values)) v = v.values.length ? v.values[0].value : null;
+      else v = v.value;
+    }
+    if (v == null) return null;
+    var n = parseFloat(String(v).replace(/[%,\s]/g, ""));
+    return isFinite(n) ? n : null;
+  }
+
+  // ---------- formatting ----------
+  function money(n, opts) {
+    if (n == null) return "—";
+    var big = Math.abs(n) >= 10000;
+    try {
+      return new Intl.NumberFormat(undefined, { style: "currency", currency: S.currency, maximumFractionDigits: big ? 0 : 2, minimumFractionDigits: big ? 0 : (opts && opts.short ? 0 : 2), notation: opts && opts.short && Math.abs(n) >= 1000 ? "compact" : "standard" }).format(n);
+    } catch (e) { return n.toFixed(2) + " " + S.currency; }
+  }
+  function count(n) {
+    if (n == null) return "—";
+    if (Math.abs(n) >= 100000) return new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n);
+    return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(n);
+  }
+  function dec(n, d) { return n == null ? "—" : n.toFixed(d == null ? 2 : d); }
+  function pct(n) { return n == null ? "—" : n.toFixed(2) + "%"; }
+  function human(s) { s = String(s || "").replace(/^OUTCOME_/, "").replace(/[_.]+/g, " ").toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function resultLabel(r) {
+    if (r.cost_per_result && r.cost_per_result.conversion_type) return r.cost_per_result.conversion_type;
+    var ind = r.results && r.results.indicator;
+    if (!ind) return "";
+    if (/fb_pixel_purchase|omni_purchase/.test(ind)) return "Website purchases";
+    return human(ind.split(/[:.]/).pop());
+  }
+  function ago(t) {
+    if (!t) return "";
+    var s = Math.max(0, Math.round((Date.now() - t) / 1000));
+    if (s < 45) return "Updated just now";
+    var m = Math.round(s / 60);
+    if (m < 60) return "Updated " + m + " min ago";
+    var h = Math.round(m / 60);
+    return h < 24 ? "Updated " + h + " h ago" : "Updated " + Math.round(h / 24) + " d ago";
+  }
+  function fmtDay(iso, monthly) {
+    var p = String(iso || "").split("-");
+    if (p.length < 3) return iso || "";
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return d.toLocaleDateString(undefined, monthly ? { month: "short", year: "2-digit" } : { month: "short", day: "numeric" });
+  }
+
+  function delivery(r) {
+    var eff = String(r.effective_status || "").toUpperCase();
+    if (eff === "DISAPPROVED") return ["Rejected", "bad"];
+    if (eff === "WITH_ISSUES") return ["Has issues", "warn"];
+    if (eff === "PENDING_REVIEW") return ["In review", "warn"];
+    if (eff === "PENDING_BILLING_INFO") return ["Billing needed", "bad"];
+    if (eff === "CAMPAIGN_PAUSED") return ["Campaign off", "off"];
+    if (eff === "ADSET_PAUSED") return ["Ad set off", "off"];
+    var d = r.delivery || {}, s = String(d.status || "").toLowerCase();
+    var sub = (d.substatuses || []).filter(function (x) { return x && x !== s; })[0];
+    switch (s) {
+      case "active": return ["Active", "good"];
+      case "off": return ["Off", "off"];
+      case "inactive": return [sub ? human(sub) : "Not delivering", "off"];
+      case "error": return [sub ? human(sub) : "Error", "bad"];
+      case "pending": return [sub ? human(sub) : "Pending", "warn"];
+      case "completed": return ["Completed", "off"];
+      case "draft": return ["Draft", "warn"];
+      case "deleted": return ["Deleted", "off"];
+    }
+    if (eff === "ACTIVE") return ["Active", "good"];
+    if (eff === "PAUSED") return ["Off", "off"];
+    return [eff ? human(eff) : "Unknown", "off"];
+  }
+  function budget(r) {
+    var d = num(r.daily_budget), l = num(r.lifetime_budget);
+    if (d) return money(d, { short: true }) + "/day";
+    if (l) return money(l, { short: true }) + " lifetime";
+    if (S.level === "adset") return "Campaign budget";
+    if (S.level === "campaign") return "Ad set budgets";
+    return "";
+  }
+
+  // ---------- errors ----------
+  function errText(e) {
+    var code = e && e.code;
+    switch (code) {
+      case "needs_reauth": return { msg: "<b>Your Meta Ads connection expired.</b> Reconnect it in claude.ai → Settings → Connectors, then tap Retry.", retry: true };
+      case "server_not_connected": return { msg: "<b>Meta Ads isn't connected to your Claude account.</b> Add it in claude.ai → Settings → Connectors, then tap Retry.", retry: true };
+      case "selection_required": return { msg: "You have more than one Meta Ads connection. Choose one in the prompt claude.ai shows, then tap Retry.", retry: true };
+      case "not_in_manifest": return { msg: "Meta Ads access is turned off for this page.", manage: true };
+      case "approval_required": return { msg: "This page needs your OK to read your Meta Ads data.", allow: true };
+      case "blocked_by_policy": return { msg: "Your organization's settings block this Meta Ads action." };
+      case "tool_error": return { msg: esc(cleanMsg(e.message)), retry: true };
+      case "server_unavailable": case "rate_limited": case "upstream_error": return { msg: "Meta didn't answer in time.", retry: true };
+      default: return { msg: esc(cleanMsg(e && e.message) || "Something went wrong loading this."), retry: true };
+    }
+  }
+  function cleanMsg(m) {
+    m = String(m || "");
+    try { var j = JSON.parse(m); if (j && j.error) m = j.error.message || j.error; } catch (x) {}
+    return String(m).slice(0, 280);
+  }
+  function errorBox(e, retry) {
+    var t = errText(e);
+    var div = document.createElement("div");
+    div.className = "notice " + (e && e.code === "tool_error" ? "warn" : "bad");
+    div.innerHTML = "<div>" + t.msg + "</div><div class='actions'></div>";
+    var acts = div.querySelector(".actions");
+    if (t.allow) addBtn(acts, "Allow access", function () { allowAccess(); });
+    if (t.manage) addBtn(acts, "Manage access", function () { manageAccess(); });
+    if (t.retry && retry) addBtn(acts, "Retry", retry, true);
+    if (!acts.children.length) acts.remove();
+    return div;
+  }
+  function addBtn(parent, label, fn, ghost) {
+    var b = document.createElement("button");
+    b.className = "btn" + (ghost ? " ghost" : ""); b.textContent = label;
+    b.addEventListener("click", fn); parent.appendChild(b);
+  }
+  async function allowAccess() {
+    try { await S.mcp.callTool(SERVER, "ads_get_ad_accounts", Object.assign({ limit: 50 }, base()), { cache: false }); } catch (e) {}
+    boot();
+  }
+  async function manageAccess() {
+    try { var perms = await window.claude.use("permissions"); if (perms) await perms.manage(); } catch (e) { toast("Open this page's Permissions menu to turn Meta Ads back on."); }
+    boot();
+  }
+
+  // ---------- UI helpers ----------
+  var toastTimer;
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 3600);
+  }
+  var sheetResolve = null;
+  function ask(title, body, okLabel, danger) {
+    $("sheetTitle").textContent = title; $("sheetBody").textContent = body;
+    var ok = $("sheetOk"); ok.textContent = okLabel; ok.className = "btn" + (danger ? " danger" : "");
+    $("sheet").hidden = false; $("scrim").hidden = false; ok.focus();
+    return new Promise(function (r) { sheetResolve = r; });
+  }
+  function closeSheet(v) { $("sheet").hidden = true; $("scrim").hidden = true; if (sheetResolve) { var r = sheetResolve; sheetResolve = null; r(v); } }
+  $("sheetOk").addEventListener("click", function () { closeSheet(true); });
+  $("sheetCancel").addEventListener("click", function () { closeSheet(false); });
+  $("scrim").addEventListener("click", function () { closeSheet(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(false); });
+
+  // ---------- watches ----------
+  var unsubs = {}, tokens = {};
+  function watch(slot, input, onData, onErr) {
+    if (unsubs[slot]) { unsubs[slot](); unsubs[slot] = null; }
+    var tok = {}; tokens[slot] = tok;
+    unsubs[slot] = S.mcp.watchTool(SERVER, "ads_get_ad_entities", input, function (ev) {
+      if (tokens[slot] !== tok) return;
+      if (ev.type === "data") {
+        var p;
+        try { p = payloadOf(ev.result); } catch (e) { onErr(e); return; }
+        onData(p, ev.result && ev.result.cache ? ev.result.cache.storedAt : Date.now());
+      } else onErr(ev.error || { code: "upstream_error" });
+    }, WATCH_OPTS);
+  }
+  function stopWatch(slot) { if (unsubs[slot]) { unsubs[slot](); unsubs[slot] = null; } tokens[slot] = null; }
+
+  function acctId() { return S.acct && S.acct.ad_account_id; }
+
+  // ---------- totals ----------
+  function loadTotals() {
+    S.totals = { row: null, error: null, at: 0, stale: false };
+    renderTotals();
+    watch("totals", Object.assign({
+      ad_account_id: acctId(), level: "ad_account", date_preset: S.preset, fields: SUMMARY_FIELDS,
+      include_additional_context: false, reporting_purpose: ["metric_lookup"]
+    }, base()), function (p, at) {
+      var rows = listFrom(p, "ad_entities");
+      S.totals = { row: rows[0] || {}, error: null, at: at, stale: false };
+      var cur = S.totals.row.amount_spent && S.totals.row.amount_spent.unit;
+      if (cur) S.currency = cur;
+      renderTotals(); doneSpin();
+    }, function (e) {
+      if (S.totals.row && !AUTHZ[e.code]) S.totals.stale = true; else S.totals = { row: null, error: e, at: 0, stale: false };
+      renderTotals(); doneSpin();
+    });
+  }
+  function renderTotals() {
+    var el = $("totals"), t = S.totals;
+    $("freshTotals").textContent = t.at ? ago(t.at) + (t.stale ? " · couldn't refresh" : "") : "";
+    if (t.error) { el.innerHTML = ""; el.appendChild(errorBox(t.error, loadTotals)); return; }
+    if (!t.row) { el.innerHTML = "<div class='skel sm'></div><div class='skel sm' style='width:40%;margin-top:10px'></div>"; return; }
+    var r = t.row, spent = num(r.amount_spent), purch = num(r.omni_purchase);
+    var cpp = spent != null && purch ? spent / purch : null;
+    function st(lbl, v) { return "<div class='stat'><span class='label'>" + lbl + "</span><span class='v num'>" + v + "</span></div>"; }
+    el.innerHTML =
+      "<div class='hero'>" +
+        "<div class='stat'><span class='label'>Amount spent</span><span class='spent num'>" + money(spent) + "</span></div>" +
+        "<div class='hero-side'>" + st("Purchases", count(purch)) + st("Per purchase", money(cpp)) + st("ROAS", dec(num(r.purchase_roas))) + st("Purchase value", money(num(r.omni_purchase_values), { short: true })) + "</div>" +
+      "</div>" +
+      "<div class='mini'>" +
+        st("Impressions", count(num(r.impressions))) + st("Reach", count(num(r.reach))) + st("CPM", money(num(r.cpm))) + st("CTR (all)", pct(num(r.ctr))) +
+        st("Link clicks", count(num(r.link_click))) + st("CPC (all)", money(num(r.cpc))) + st("Adds to cart", count(num(r.omni_add_to_cart))) + st("Checkouts", count(num(r.omni_initiated_checkout))) +
+      "</div>";
+  }
+
+  // ---------- chart ----------
+  function loadChart() {
+    var single = S.preset === "today" || S.preset === "yesterday";
+    $("chartPanel").hidden = single;
+    if (single) { stopWatch("chart"); return; }
+    var monthly = S.preset === "maximum";
+    $("chartLbl").textContent = monthly ? "Monthly spend" : "Daily spend";
+    S.chart = { rows: [], error: null, sel: -1, loaded: false, monthly: monthly };
+    renderChart();
+    watch("chart", Object.assign({
+      ad_account_id: acctId(), level: "ad_account", date_preset: S.preset, time_increment: monthly ? "monthly" : "1",
+      fields: ["amount_spent", "omni_purchase", "purchase_roas"], include_additional_context: false, reporting_purpose: ["metric_lookup"]
+    }, base()), function (p) {
+      var rows = listFrom(p, "ad_entities").filter(function (r) { return r.date_start; });
+      rows.sort(function (a, b) { return a.date_start < b.date_start ? -1 : 1; });
+      S.chart.rows = rows; S.chart.loaded = true; S.chart.error = null;
+      if (S.chart.sel < 0 || S.chart.sel >= rows.length) S.chart.sel = rows.length - 1;
+      renderChart();
+    }, function (e) {
+      if (S.chart.loaded && !AUTHZ[e.code]) return;
+      S.chart.error = e; S.chart.rows = []; renderChart();
+    });
+  }
+  function niceMax(v) {
+    if (!(v > 0)) return 1;
+    var e = Math.pow(10, Math.floor(Math.log10(v))), f = v / e;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e;
+  }
+  function renderChart() {
+    var el = $("chart"), c = S.chart;
+    $("readout").innerHTML = "";
+    if (c.error) { el.innerHTML = ""; el.appendChild(errorBox(c.error, loadChart)); return; }
+    if (!c.loaded) { el.innerHTML = "<div class='skel' style='height:120px'></div>"; return; }
+    if (!c.rows.length) { el.innerHTML = "<div class='empty'>No spend in this range.</div>"; return; }
+    var W = 340, H = 150, L = 46, R = 6, T = 10, B = 22, pw = W - L - R, ph = H - T - B;
+    var vals = c.rows.map(function (r) { return num(r.amount_spent) || 0; });
+    var max = niceMax(Math.max.apply(null, vals));
+    var n = vals.length, slot = pw / n, bw = Math.max(2, Math.min(28, slot * 0.68));
+    var y = function (v) { return T + ph - (v / max) * ph; };
+    var s = "<svg viewBox='0 0 " + W + " " + H + "' role='img' aria-label='Spend per " + (c.monthly ? "month" : "day") + "'>";
+    [0, 0.5, 1].forEach(function (f) {
+      var yy = y(max * f).toFixed(1);
+      s += "<line class='grid' x1='" + L + "' x2='" + (W - R) + "' y1='" + yy + "' y2='" + yy + "'/>";
+      s += "<text class='axis' x='" + (L - 6) + "' y='" + (+yy + 3.5) + "' text-anchor='end'>" + esc(money(max * f, { short: true })) + "</text>";
+    });
+    vals.forEach(function (v, i) {
+      var x = L + slot * i + (slot - bw) / 2, top = y(v), h = Math.max(v > 0 ? 1.5 : 0, T + ph - top);
+      s += "<rect class='b" + (i === c.sel ? " sel" : "") + "' x='" + x.toFixed(1) + "' y='" + (T + ph - h).toFixed(1) + "' width='" + bw.toFixed(1) + "' height='" + h.toFixed(1) + "' rx='2'/>";
+      s += "<rect class='hit' data-i='" + i + "' x='" + (L + slot * i).toFixed(1) + "' y='" + T + "' width='" + slot.toFixed(1) + "' height='" + (ph + B) + "'/>";
+    });
+    s += "<text class='axis' x='" + L + "' y='" + (H - 5) + "'>" + esc(fmtDay(c.rows[0].date_start, c.monthly)) + "</text>";
+    if (n > 1) s += "<text class='axis' x='" + (W - R) + "' y='" + (H - 5) + "' text-anchor='end'>" + esc(fmtDay(c.rows[n - 1].date_start, c.monthly)) + "</text>";
+    s += "</svg>";
+    el.innerHTML = s;
+    var r = c.rows[c.sel];
+    if (r) {
+      var parts = ["<b>" + esc(fmtDay(r.date_start, c.monthly)) + "</b>", "<span class='num'>" + money(num(r.amount_spent)) + "</span>"];
+      var pu = num(r.omni_purchase); if (pu != null) parts.push(count(pu) + " purchases");
+      var ro = num(r.purchase_roas); if (ro != null) parts.push("ROAS " + dec(ro));
+      $("readout").innerHTML = parts.join(" · ");
+    }
+  }
+  $("chart").addEventListener("click", function (e) {
+    var i = e.target && e.target.getAttribute && e.target.getAttribute("data-i");
+    if (i == null) return; S.chart.sel = +i; renderChart();
+  });
+
+  // ---------- list ----------
+  function listInput(cursor) {
+    var f = [];
+    if (S.status === "active") f.push({ field: "effective_status", operator: "IN", value: ["ACTIVE"] });
+    else if (S.status === "off") f.push({ field: "effective_status", operator: "IN", value: ["PAUSED", "CAMPAIGN_PAUSED", "ADSET_PAUSED"] });
+    else f.push({ field: "effective_status", operator: "NOT_IN", value: ["DELETED", "ARCHIVED"] });
+    if (S.status === "spend") f.push({ field: "amount_spent", operator: "GREATER_THAN", value: ["0"] });
+    if (S.level === "adset" && S.campaign) f.push({ field: "campaign.id", operator: "IN", value: [S.campaign.id] });
+    if (S.level === "ad") {
+      if (S.adset) f.push({ field: "adset.id", operator: "IN", value: [S.adset.id] });
+      else if (S.campaign) f.push({ field: "campaign.id", operator: "IN", value: [S.campaign.id] });
+    }
+    var inp = Object.assign({
+      ad_account_id: acctId(), level: S.level, date_preset: S.preset,
+      fields: LEVEL_FIELDS[S.level].concat(METRICS), filtering: f, sort: S.sort, limit: PAGE,
+      include_additional_context: false, reporting_purpose: ["metric_lookup"]
+    }, base());
+    if (cursor) inp.cursor = cursor;
+    return inp;
+  }
+  function loadList() {
+    S.list = { rows: [], extra: [], cursor: null, loaded: false, error: null, at: 0, stale: false, more: null };
+    renderList();
+    watch("list", listInput(), function (p, at) {
+      S.list.rows = listFrom(p, "ad_entities");
+      if (!S.list.extra.length) S.list.cursor = (p.pagination && p.pagination.next_cursor) || null;
+      S.list.loaded = true; S.list.error = null; S.list.at = at; S.list.stale = false;
+      renderList(); doneSpin();
+    }, function (e) {
+      if (S.list.loaded && !AUTHZ[e.code]) S.list.stale = true;
+      else { S.list.error = e; S.list.rows = []; S.list.extra = []; S.list.loaded = false; }
+      renderList(); doneSpin();
+    });
+  }
+  async function loadMore() {
+    var btn = $("loadMore"); btn.disabled = true; btn.textContent = "Loading…";
+    try {
+      var res = await S.mcp.callTool(SERVER, "ads_get_ad_entities", listInput(S.list.cursor), { cache: false });
+      var p = payloadOf(res);
+      S.list.extra = S.list.extra.concat(listFrom(p, "ad_entities"));
+      S.list.cursor = (p.pagination && p.pagination.next_cursor) || null;
+    } catch (e) { toast(errText(e).msg.replace(/<[^>]+>/g, "")); }
+    btn.disabled = false; btn.textContent = "Load more";
+    renderList();
+  }
+  function kpi(label, val, small) {
+    return "<div><dt>" + label + "</dt><dd>" + val + (small ? "<small>" + esc(small) + "</small>" : "") + "</dd></div>";
+  }
+  function rowHtml(r) {
+    var d = delivery(r), on = String(r.status).toUpperCase() === "ACTIVE";
+    var locked = /DELETED|ARCHIVED/.test(String(r.status).toUpperCase()) || S.pending[r.id];
+    var sub = [];
+    if (S.level === "campaign") { if (r.objective) sub.push(human(r.objective)); }
+    if (S.level === "adset" && r.campaign_name) sub.push(r.campaign_name);
+    if (S.level === "ad" && r.adset_name) sub.push(r.adset_name);
+    var b = S.level !== "ad" ? budget(r) : "";
+    if (b) sub.push(b);
+    var drill = S.level !== "ad";
+    var resLbl = resultLabel(r);
+    var html = "<article class='row" + (on ? "" : " dim") + "' data-id='" + esc(r.id) + "'>" +
+      "<div class='row-head'>" +
+        "<label class='switch' title='" + (on ? "Turn off" : "Turn on") + "'><input type='checkbox' id='sw-" + esc(r.id) + "' data-act='toggle' aria-label='" + esc((on ? "Turn off " : "Turn on ") + r.name) + "'" + (on ? " checked" : "") + (locked ? " disabled" : "") + "><span></span></label>" +
+        "<button class='row-title' data-act='" + (drill ? "open" : "more") + "'>" +
+          "<span class='n'>" + esc(r.name) + (drill ? " <span class='go'>›</span>" : "") + "</span>" +
+          "<span class='sub'><span class='pill " + d[1] + "'>" + esc(d[0]) + "</span>" + sub.map(function (x) { return "<span>" + esc(x) + "</span>"; }).join("<span>·</span>") + "</span>" +
+        "</button>" +
+      "</div>" +
+      "<dl class='kpis'>" +
+        kpi("Results", count(num(r.results)), resLbl) +
+        kpi("Per result", money(num(r.cost_per_result))) +
+        kpi("Spent", money(num(r.amount_spent))) +
+        kpi("ROAS", dec(num(r.purchase_roas))) +
+      "</dl>";
+    if (S.expanded[r.id]) {
+      html += "<dl class='kpis more'>" +
+        kpi("Purchases", count(num(r.omni_purchase))) + kpi("Purch. value", money(num(r.omni_purchase_values), { short: true })) +
+        kpi("Impressions", count(num(r.impressions))) + kpi("Reach", count(num(r.reach))) +
+        kpi("CPM", money(num(r.cpm))) + kpi("CTR (all)", pct(num(r.ctr))) +
+        kpi("CPC (all)", money(num(r.cpc))) + kpi("Link clicks", count(num(r.link_click))) +
+        kpi("Frequency", dec(num(r.frequency))) +
+      "</dl>";
+    }
+    html += "<div class='row-foot'><button class='link-btn' data-act='more'>" + (S.expanded[r.id] ? "Fewer metrics" : "More metrics") + "</button>" +
+      (drill ? "<button class='link-btn' data-act='open'>" + (S.level === "campaign" ? "Ad sets" : "Ads") + " ›</button>" : "") + "</div></article>";
+    return html;
+  }
+  function allRows() { return S.list.rows.concat(S.list.extra); }
+  function renderList() {
+    var el = $("list"), L = S.list;
+    ["campaign", "adset", "ad"].forEach(function (lv) { $("tab-" + lv).setAttribute("aria-selected", String(lv === S.level)); });
+    renderCrumbs();
+    $("freshList").textContent = L.at ? ago(L.at) + (L.stale ? " · couldn't refresh, showing last data" : "") : "";
+    $("loadMore").hidden = !(L.loaded && L.cursor);
+    if (L.error) { el.innerHTML = ""; el.appendChild(errorBox(L.error, loadList)); return; }
+    if (!L.loaded) { el.innerHTML = "<div class='skel'></div><div class='skel'></div><div class='skel'></div>"; return; }
+    var rows = allRows();
+    if (!rows.length) {
+      var what = S.level === "campaign" ? "campaigns" : S.level === "adset" ? "ad sets" : "ads";
+      el.innerHTML = "<div class='empty'>No " + what + " match these filters" + (S.status !== "all" ? ". Try <b>All</b>." : ".") + "</div>";
+      return;
+    }
+    el.innerHTML = rows.map(rowHtml).join("");
+  }
+  function renderCrumbs() {
+    var c = $("crumbs"), parts = [];
+    if (S.campaign && S.level !== "campaign") parts.push(["campaign", "Campaign: " + S.campaign.name]);
+    if (S.adset && S.level === "ad") parts.push(["adset", "Ad set: " + S.adset.name]);
+    c.hidden = !parts.length;
+    c.innerHTML = parts.map(function (p) {
+      return "<span class='crumb'><span>" + esc(p[1]) + "</span><button data-clear='" + p[0] + "' aria-label='Clear filter'>×</button></span>";
+    }).join("");
+  }
+  $("crumbs").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-clear]"); if (!b) return;
+    if (b.getAttribute("data-clear") === "campaign") { S.campaign = null; S.adset = null; } else S.adset = null;
+    loadList();
+  });
+  function findRow(id) { var rs = allRows(); for (var i = 0; i < rs.length; i++) if (rs[i].id === id) return rs[i]; return null; }
+
+  $("list").addEventListener("click", function (e) {
+    var actEl = e.target.closest("[data-act]"); if (!actEl) return;
+    var art = e.target.closest("article"); if (!art) return;
+    var r = findRow(art.getAttribute("data-id")); if (!r) return;
+    var act = actEl.getAttribute("data-act");
+    if (act === "toggle") { e.preventDefault(); toggle(r); return; }
+    if (act === "more") { S.expanded[r.id] = !S.expanded[r.id]; renderList(); return; }
+    if (act === "open") {
+      if (S.level === "campaign") { S.campaign = { id: r.id, name: r.name }; S.adset = null; setLevel("adset"); }
+      else if (S.level === "adset") { S.adset = { id: r.id, name: r.name }; if (r.campaign_id) S.campaign = { id: r.campaign_id, name: r.campaign_name || "Campaign" }; setLevel("ad"); }
+    }
+  });
+
+  // ---------- on / off ----------
+  async function toggle(r) {
+    if (S.pending[r.id]) return;
+    var on = String(r.status).toUpperCase() === "ACTIVE", word = LEVEL_WORD[S.level];
+    var ok = on
+      ? await ask("Turn off " + word + "?", "“" + r.name + "” stops delivering right away. You can turn it back on any time.", "Turn off", true)
+      : await ask("Turn on " + word + "?", "“" + r.name + "” starts delivering and spending again" + (S.level !== "campaign" ? ", as long as its campaign" + (S.level === "ad" ? " and ad set are" : " is") + " on too" : "") + ".", "Turn on", false);
+    if (!ok) return;
+    S.pending[r.id] = true; renderList();
+    var type = ENTITY_TYPE[S.level];
+    try {
+      if (on) {
+        await S.mcp.callTool(SERVER, "ads_update_entity", Object.assign({
+          ad_account_id: acctId(), entity_id: r.id, entity_type: type, fields: JSON.stringify({ status: "PAUSED" }), hide_ui: true
+        }, base("update_existing_campaigns")), { cache: false }).then(payloadOf);
+        r.status = "PAUSED"; toast("Turned off");
+      } else {
+        // Turning on can also publish edits staged in Ads Manager. Refuse if any exist.
+        var staged = await stagedEdits(r.id);
+        if (staged) {
+          await ask("This " + word + " has unpublished edits", "Someone staged changes to it in Ads Manager. Turning it on here would publish those too, so review them in Ads Manager first.", "OK", false);
+          delete S.pending[r.id]; renderList(); return;
+        }
+        await S.mcp.callTool(SERVER, "ads_activate_entity", Object.assign({
+          ad_account_id: acctId(), entity_id: r.id, entity_type: type
+        }, base("update_existing_campaigns")), { cache: false }).then(payloadOf);
+        r.status = "ACTIVE"; toast("Turned on");
+      }
+    } catch (e) {
+      var ambiguous = e && (e.code === "server_unavailable" || e.code === "upstream_error" || e.code === "cancelled");
+      toast(ambiguous ? "Couldn't confirm the change. Refreshing to show its real state." : errText(e).msg.replace(/<[^>]+>/g, ""));
+    }
+    delete S.pending[r.id];
+    renderList();
+    refreshAll(false);
+  }
+  async function stagedEdits(id) {
+    try {
+      var res = await S.mcp.callTool(SERVER, "ads_get_ad_entities", Object.assign({ ad_account_id: acctId(), object_state: "draft", object_ids: [id] }, base("update_existing_campaigns")), { cache: false });
+      var p = payloadOf(res);
+      return listFrom(p, "ad_drafts").length > 0;
+    } catch (e) {
+      if (e && e.code === "tool_error") return false; // Draft mode isn't enabled on this account: nothing can be staged.
+      throw e;
+    }
+  }
+
+  // ---------- controls ----------
+  function setLevel(lv) { S.level = lv; store("level", lv); loadList(); }
+  ["campaign", "adset", "ad"].forEach(function (lv) {
+    $("tab-" + lv).addEventListener("click", function () { if (S.level !== lv) setLevel(lv); });
+  });
+  function renderChips() {
+    $("presets").innerHTML = PRESETS.map(function (p) { return "<button class='chip' data-v='" + p[0] + "' aria-pressed='" + (p[0] === S.preset) + "'>" + p[1] + "</button>"; }).join("");
+    $("statusChips").innerHTML = STATUS.map(function (p) { return "<button class='chip' data-v='" + p[0] + "' aria-pressed='" + (p[0] === S.status) + "'>" + p[1] + "</button>"; }).join("");
+    $("sort").value = S.sort;
+  }
+  $("presets").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-v]"); if (!b || b.getAttribute("data-v") === S.preset) return;
+    S.preset = b.getAttribute("data-v"); store("preset", S.preset); renderChips(); loadAll();
+  });
+  $("statusChips").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-v]"); if (!b || b.getAttribute("data-v") === S.status) return;
+    S.status = b.getAttribute("data-v"); store("status", S.status); renderChips(); loadList();
+  });
+  $("sort").addEventListener("change", function () { S.sort = $("sort").value; store("sort", S.sort); loadList(); });
+  $("loadMore").addEventListener("click", loadMore);
+  $("acct").addEventListener("change", function () {
+    var a = S.accounts.filter(function (x) { return x.ad_account_id === $("acct").value; })[0];
+    if (!a) return;
+    selectAccount(a);
+  });
+
+  var spinning = false;
+  function doneSpin() { if (spinning && S.list.loaded) { spinning = false; $("refresh").classList.remove("spin"); } }
+  function refreshAll(spin) {
+    if (!S.mcp) { boot(); return; }
+    if (spin) { spinning = true; $("refresh").classList.add("spin"); setTimeout(function () { spinning = false; $("refresh").classList.remove("spin"); }, 15000); }
+    S.mcp.invalidate(SERVER).catch(function () {}).then(function () { if (!S.list.loaded && !S.list.error) loadList(); });
+  }
+  $("refresh").addEventListener("click", function () { refreshAll(true); });
+
+  function loadAll() { loadTotals(); loadChart(); loadList(); }
+
+  function selectAccount(a) {
+    S.acct = a; S.currency = a.currency || S.currency; store("acct", a.ad_account_id);
+    S.campaign = null; S.adset = null; S.expanded = {};
+    $("acct").value = a.ad_account_id;
+    $("amLink").href = "https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=" + encodeURIComponent(a.ad_account_id);
+    var n = $("acctNotice"), notes = [];
+    if (a.is_queryable === false) notes.push(["bad", "<b>This account can't be read here.</b> " + esc(a.not_queryable_reason || "")]);
+    if (a.account_status && a.account_status !== "ACTIVE") notes.push(["warn", "Account status: <b>" + esc(human(a.account_status)) + "</b>."]);
+    if (a.has_payment_method === false) notes.push(["warn", "No payment method on this account, so ads can't deliver until one is added."]);
+    if (/read-only/i.test(a.ad_account_name || "")) notes.push(["info", "You have read-only access here, so turning things on or off will be refused."]);
+    n.hidden = !notes.length;
+    n.innerHTML = notes.map(function (x) { return "<div class='notice " + x[0] + "'><div>" + x[1] + "</div></div>"; }).join("");
+    n.style.display = notes.length ? "flex" : ""; n.style.flexDirection = "column"; n.style.gap = "8px";
+    if (a.is_queryable === false) { ["totals", "chart", "list"].forEach(stopWatch); $("totals").innerHTML = ""; $("list").innerHTML = ""; $("chart").innerHTML = ""; return; }
+    loadAll();
+  }
+
+  async function loadAccounts() {
+    var all = [], cursor = null;
+    for (var page = 0; page < 4; page++) {
+      var inp = Object.assign({ limit: 50 }, base());
+      if (cursor) inp.cursor = cursor;
+      var res = await S.mcp.callTool(SERVER, "ads_get_ad_accounts", inp, { cache: { staleTime: 6 * 3600000, gcTime: 7 * 86400000 } });
+      var p = payloadOf(res);
+      all = all.concat(listFrom(p, "ad_accounts"));
+      cursor = p && p.next_cursor;
+      if (!cursor) break;
+    }
+    return all.filter(function (a) { return a.is_ads_mcp_enabled !== false; });
+  }
+
+  function pageNotice(html, btn) {
+    var n = $("pageNotice");
+    n.hidden = !html; n.innerHTML = "";
+    if (!html) return;
+    if (html instanceof Node) n.appendChild(html);
+    else { var d = document.createElement("div"); d.className = "notice info"; d.innerHTML = "<div>" + html + "</div>"; n.appendChild(d); }
+  }
+
+  async function boot() {
+    renderChips();
+    S.mcp = window.claude && window.claude.use
+      ? await window.claude.use("mcp").catch(function () { return null; })
+      : null;
+    if (!S.mcp) {
+      $("main").hidden = true;
+      $("acct").innerHTML = "<option>Not connected</option>";
+      pageNotice("<b>Open this page in claude.ai while signed in.</b> It reads your ads live through the Meta Ads connection on your Claude account, so it can't load anywhere else.");
+      return;
+    }
+    $("main").hidden = false;
+    pageNotice("");
+    try {
+      S.accounts = await loadAccounts();
+    } catch (e) {
+      $("acct").innerHTML = "<option>No accounts</option>";
+      $("main").hidden = true;
+      pageNotice(errorBox(e, boot));
+      return;
+    }
+    if (!S.accounts.length) {
+      $("main").hidden = true;
+      pageNotice("No ad accounts came back from your Meta Ads connection. Check that the Meta user you connected has access to an ad account.");
+      return;
+    }
+    $("acct").innerHTML = S.accounts.map(function (a) {
+      return "<option value='" + esc(a.ad_account_id) + "'>" + esc(a.ad_account_name || a.ad_account_id) + "</option>";
+    }).join("");
+    var saved = store("acct");
+    var pick = S.accounts.filter(function (a) { return a.ad_account_id === saved; })[0]
+      || S.accounts.filter(function (a) { return a.is_queryable !== false; })[0] || S.accounts[0];
+    selectAccount(pick);
+  }
+
+  setInterval(function () {
+    if (S.totals.at) $("freshTotals").textContent = ago(S.totals.at) + (S.totals.stale ? " · couldn't refresh" : "");
+    if (S.list.at) $("freshList").textContent = ago(S.list.at) + (S.list.stale ? " · couldn't refresh, showing last data" : "");
+  }, 30000);
+
+  renderChips();
+  renderTotals(); renderList();
+  $("chart").innerHTML = "<div class='skel' style='height:120px'></div>";
+  boot();
+})();
+</script>
