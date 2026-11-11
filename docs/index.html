@@ -1,0 +1,1121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://graph.facebook.com https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Pocket Ads Manager</title>
+<meta name="description" content="Your Meta ad accounts on your phone: spend, purchases, ROAS, and on/off switches.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ads">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f4f5f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0f15" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: one phone-width column. Sticky account bar, date strip, account totals, daily chart, then the campaign / ad set / ad list. */
+:root {
+  --bg: #f4f5f9;
+  --surface: #ffffff;
+  --surface-2: #eceef4;
+  --line: #dde0ea;
+  --fg: #141722;
+  --muted: #5b6273;
+  --accent: #4352d4;
+  --accent-ink: #ffffff;
+  --accent-soft: #e6e8fb;
+  --bar: #4352d4;
+  --bar-dim: #c3c8f2;
+  --good: #11804a;  --good-bg: #ddf3e6;
+  --warn: #9a5800;  --warn-bg: #fcefd8;
+  --bad: #bf3329;   --bad-bg: #fbe3e0;
+  --off: #6e7486;   --off-bg: #eaecf1;
+  --shadow: 0 1px 2px rgba(20, 23, 34, .06);
+  --font-ui: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-num: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d0f15; --surface: #161922; --surface-2: #1e222e; --line: #2a2f3d;
+    --fg: #e8eaf2; --muted: #969db0; --accent: #8390ff; --accent-ink: #0d0f15; --accent-soft: #23284a;
+    --bar: #8390ff; --bar-dim: #353c66;
+    --good: #52c98d; --good-bg: #13301f; --warn: #e8aa4e; --warn-bg: #33260e;
+    --bad: #ff7d71; --bad-bg: #3b1916; --off: #8b91a3; --off-bg: #232733;
+    --shadow: none; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d0f15; --surface: #161922; --surface-2: #1e222e; --line: #2a2f3d;
+  --fg: #e8eaf2; --muted: #969db0; --accent: #8390ff; --accent-ink: #0d0f15; --accent-soft: #23284a;
+  --bar: #8390ff; --bar-dim: #353c66;
+  --good: #52c98d; --good-bg: #13301f; --warn: #e8aa4e; --warn-bg: #33260e;
+  --bad: #ff7d71; --bad-bg: #3b1916; --off: #8b91a3; --off-bg: #232733;
+  --shadow: none; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-ui); font-size: 15px; line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap {
+  max-width: 640px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 48px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.wrap > *, .stack > * { min-width: 0; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+/* Top bar */
+.topbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg);
+  display: flex; align-items: center; gap: 10px; padding-block: 12px 8px;
+}
+.brand { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.brand .label { color: var(--accent); }
+.acct-select {
+  appearance: none; -webkit-appearance: none;
+  background: transparent; border: 0; padding: 0 22px 0 0; margin: 0;
+  font-size: 19px; font-weight: 800; letter-spacing: -.02em;
+  max-width: 100%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 9px) 55%, calc(100% - 4px) 55%;
+  background-size: 5px 5px; background-repeat: no-repeat;
+}
+.icon-btn {
+  flex: none; width: 42px; height: 42px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow);
+  display: grid; place-items: center;
+}
+.icon-btn svg { width: 19px; height: 19px; stroke: var(--fg); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn.spin svg { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Date strip */
+.chips { display: flex; gap: 6px; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding: 2px 4px; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  border-radius: 999px; padding: 7px 13px; font-size: 13.5px; font-weight: 600; white-space: nowrap;
+}
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.fresh { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+/* Notices */
+.notice { border-radius: 12px; padding: 12px 14px; font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
+.notice.warn { background: var(--warn-bg); color: var(--warn); }
+.notice.bad { background: var(--bad-bg); color: var(--bad); }
+.notice.info { background: var(--accent-soft); color: var(--fg); }
+.notice b { font-weight: 700; }
+.notice .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn {
+  border: 0; border-radius: 10px; padding: 9px 14px; font-weight: 700; font-size: 14px;
+  background: var(--accent); color: var(--accent-ink);
+}
+.btn.ghost { background: transparent; color: inherit; border: 1px solid currentColor; }
+.btn.danger { background: var(--bad); color: #fff; }
+.btn[disabled] { opacity: .55; }
+
+/* Totals */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.hero { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.hero .spent { font-size: clamp(30px, 10vw, 42px); font-weight: 600; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-side { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat .v { font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.mini .v { font-size: 14.5px; }
+@media (max-width: 380px) { .mini, .hero-side { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Chart */
+.chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.readout { font-size: 13px; color: var(--muted); }
+.readout b { color: var(--fg); font-weight: 700; }
+.chart svg { display: block; width: 100%; height: auto; max-width: 100%; }
+.chart .axis { fill: var(--muted); font-family: var(--font-num); font-size: 10px; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .b { fill: var(--bar-dim); }
+.chart .b.sel { fill: var(--bar); }
+.chart .hit { fill: transparent; cursor: pointer; }
+
+/* Level tabs */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface-2); border-radius: 12px; padding: 4px; gap: 4px; }
+.seg button { border: 0; background: transparent; border-radius: 9px; padding: 9px 4px; font-weight: 700; font-size: 14px; color: var(--muted); }
+.seg button[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow); }
+.crumbs { display: flex; gap: 6px; flex-wrap: wrap; }
+.crumb { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; border: 1px solid var(--line); background: var(--accent-soft); border-radius: 999px; padding: 5px 6px 5px 11px; font-size: 13px; font-weight: 600; }
+.crumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.crumb button { border: 0; background: transparent; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); font-size: 15px; line-height: 1; flex: none; }
+.filters { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.filters .chips { flex: 1 1 auto; min-width: 0; }
+.sort {
+  appearance: none; -webkit-appearance: none; border: 1px solid var(--line); background: var(--surface);
+  border-radius: 999px; padding: 7px 28px 7px 12px; font-size: 13px; font-weight: 600;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 52%, calc(100% - 10px) 52%; background-size: 5px 5px; background-repeat: no-repeat;
+}
+
+/* Rows */
+.list { display: flex; flex-direction: column; gap: 10px; }
+.row { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.row.dim { opacity: .62; }
+.row-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; }
+.row-title { border: 0; background: transparent; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.row-title .n { font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.row-title .n .go { color: var(--muted); font-weight: 600; }
+.row-title .sub { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill.good { color: var(--good); background: var(--good-bg); }
+.pill.warn { color: var(--warn); background: var(--warn-bg); }
+.pill.bad { color: var(--bad); background: var(--bad-bg); }
+.pill.off { color: var(--off); background: var(--off-bg); }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; margin: 0; }
+.kpis div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.kpis dt { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpis dd { margin: 0; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpis dd small { display: block; font-family: var(--font-ui); font-size: 11px; font-weight: 600; color: var(--muted); white-space: normal; line-height: 1.25; }
+.kpis.more { padding-top: 12px; border-top: 1px dashed var(--line); }
+@media (max-width: 380px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.row-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.link-btn { border: 0; background: transparent; padding: 4px 0; font-size: 13px; font-weight: 700; color: var(--accent); }
+
+/* Switch */
+.switch { position: relative; width: 46px; height: 28px; flex: none; margin-top: 1px; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--off-bg); border: 1px solid var(--line); transition: background .15s; }
+.switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s; }
+.switch input:checked + span { background: var(--accent); border-color: var(--accent); }
+.switch input:checked + span::after { transform: translateX(18px); }
+.switch input:disabled + span { opacity: .45; }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Skeleton + empty */
+.skel { height: 118px; border-radius: var(--r); background: linear-gradient(90deg, var(--surface) 0%, var(--surface-2) 50%, var(--surface) 100%); background-size: 200% 100%; animation: sh 1.2s ease-in-out infinite; border: 1px solid var(--line); }
+.skel.sm { height: 16px; width: 60%; border: 0; border-radius: 6px; }
+@keyframes sh { to { background-position: -200% 0; } }
+.empty { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 14px; }
+.more-btn { align-self: center; }
+.foot { font-size: 12.5px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; }
+.foot a { color: var(--accent); font-weight: 700; }
+
+/* Sheet + toast */
+.scrim { position: fixed; inset: 0; background: rgba(8, 10, 16, .45); z-index: 20; }
+.sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
+  background: var(--surface); border-radius: 20px 20px 0 0; border-top: 1px solid var(--line);
+  padding: 20px max(18px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+  display: flex; flex-direction: column; gap: 12px; max-width: 640px; margin: 0 auto;
+}
+.sheet h2 { margin: 0; font-size: 18px; letter-spacing: -.01em; text-wrap: balance; overflow-wrap: anywhere; }
+.sheet p { margin: 0; color: var(--muted); font-size: 14px; }
+.sheet .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.sheet .actions .btn { padding: 13px; font-size: 15px; }
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 30;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  background: var(--fg); color: var(--bg); border-radius: 12px; padding: 11px 16px; font-size: 14px; font-weight: 600;
+  max-width: calc(100% - 32px); box-shadow: 0 6px 20px rgba(0,0,0,.25);
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---- standalone app additions ---- */
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; overscroll-behavior-y: none; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+.wrap { padding-top: env(safe-area-inset-top, 0px); padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)); }
+.h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
+.muted { margin: 0; color: var(--muted); font-size: 14px; }
+.small { font-size: 12.5px; }
+.field { width: 100%; border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 11px 12px; font-family: var(--font-num); font-size: 13px; resize: vertical; min-width: 0; }
+.btn.big { padding: 13px; font-size: 15px; }
+.howto summary { font-weight: 700; cursor: pointer; }
+.howto > p { margin-top: 12px; }
+.howto ol { margin: 12px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.howto a { color: var(--accent); font-weight: 700; }
+.howto code, .muted code { font-family: var(--font-num); font-size: 12.5px; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
+.kv { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-weight: 600; flex-wrap: wrap; }
+.actions-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.danger-text { color: var(--bad); }
+.notice .btn.ghost { padding: 6px 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <span class="label">Pocket Ads Manager</span>
+      <select id="acct" class="acct-select" aria-label="Ad account"><option>Loading accounts…</option></select>
+    </div>
+    <button id="refresh" class="icon-btn" aria-label="Refresh">
+      <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+    </button>
+    <button id="openSettings" class="icon-btn" aria-label="Settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </header>
+
+  <div id="installCard" class="notice info" hidden></div>
+  <div id="pageNotice" hidden></div>
+
+  <!-- First run: paste an access key -->
+  <section id="setup" class="stack" hidden>
+    <div class="panel">
+      <h1 class="h1">Connect your ad accounts</h1>
+      <p class="muted">This app reads your ads straight from Meta with an access key. You paste it here once. It stays on this phone and is only ever sent to Meta.</p>
+      <label class="label" for="tokenInput">Access key</label>
+      <textarea id="tokenInput" class="field" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="EAAG…"></textarea>
+      <div id="setupError" class="notice bad" hidden></div>
+      <button id="saveToken" class="btn big">Connect</button>
+    </div>
+    <details class="panel howto" open>
+      <summary>How to get an access key (about 5 minutes, once)</summary>
+      <ol>
+        <li>Open <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">developers.facebook.com/apps</a> and log in with the Facebook account that runs your ads. Tap <b>Create app</b>, choose the option for managing ads with the <b>Marketing API</b> (or <b>Other → Business</b>), give it any name, and create it.</li>
+        <li>Open the <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">Graph API Explorer</a>. Pick your new app under <b>Meta App</b>, keep <b>User Token</b>, and under <b>Permissions</b> add <code>ads_read</code> and <code>ads_management</code>. Tap <b>Generate Access Token</b> and approve.</li>
+        <li>That key only lasts about an hour. To make it last 60 days, copy it, open the <a href="https://developers.facebook.com/tools/debug/accesstoken/" target="_blank" rel="noopener">Access Token Debugger</a>, paste it, tap <b>Debug</b>, then <b>Extend Access Token</b> at the bottom. Copy the new key.</li>
+        <li>Paste it above and tap <b>Connect</b>. The app warns you a week before it runs out, and you repeat steps 2–3 to renew.</li>
+      </ol>
+      <p class="muted small">Want one that never expires? In Business Settings → Users → System users, add a system user, give it your ad accounts, and generate a token with <code>ads_read</code> and <code>ads_management</code> and expiry set to Never.</p>
+    </details>
+  </section>
+
+  <!-- Settings -->
+  <section id="settings" class="stack" hidden>
+    <div class="panel">
+      <div class="chart-head"><h1 class="h1">Settings</h1><button id="closeSettings" class="link-btn">Done</button></div>
+      <div class="kv"><span class="label">Signed in as</span><span id="whoami">—</span></div>
+      <div class="kv"><span class="label">Access key</span><span id="keyStatus">—</span></div>
+      <div class="actions-row">
+        <button id="replaceKey" class="btn ghost">Replace access key</button>
+        <button id="signOut" class="btn ghost danger-text">Sign out</button>
+      </div>
+      <label class="label" for="apiVer">Meta API version</label>
+      <input id="apiVer" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="v23.0">
+      <p class="muted small">Leave as is unless Meta says the version is retired. Empty uses Meta's oldest supported version.</p>
+    </div>
+  </section>
+
+  <div id="main" class="stack" hidden>
+    <nav class="chips" id="presets" aria-label="Date range"></nav>
+    <div id="acctNotice" class="stack" hidden></div>
+
+    <section class="panel" aria-labelledby="totalsLbl">
+      <div class="chart-head">
+        <span class="label" id="totalsLbl">Account totals</span>
+        <span class="fresh" id="freshTotals"></span>
+      </div>
+      <div id="totals"></div>
+    </section>
+
+    <section class="panel chart" id="chartPanel" aria-labelledby="chartLbl">
+      <div class="chart-head">
+        <span class="label" id="chartLbl">Daily spend</span>
+        <span class="readout" id="readout"></span>
+      </div>
+      <div id="chart"></div>
+    </section>
+
+    <div class="seg" role="tablist" aria-label="Level">
+      <button role="tab" id="tab-campaign" data-level="campaign">Campaigns</button>
+      <button role="tab" id="tab-adset" data-level="adset">Ad sets</button>
+      <button role="tab" id="tab-ad" data-level="ad">Ads</button>
+    </div>
+    <div class="crumbs" id="crumbs" hidden></div>
+    <div class="filters">
+      <div class="chips" id="statusChips" aria-label="Show"></div>
+      <select id="sort" class="sort" aria-label="Sort by">
+        <option value="spend">Most spent</option>
+        <option value="results">Most results</option>
+        <option value="cpr">Cheapest result</option>
+        <option value="roas">Best ROAS</option>
+        <option value="impressions">Most impressions</option>
+        <option value="ctr">Best CTR</option>
+      </select>
+    </div>
+    <div class="fresh" id="freshList"></div>
+    <div class="list" id="list"></div>
+    <button id="loadMore" class="btn ghost more-btn" hidden>Load more</button>
+
+    <footer class="foot">
+      <span>Straight from Meta. Results follow each campaign's goal (purchases for sales, leads for leads, and so on), in the account's time zone.</span>
+      <a id="amLink" href="https://adsmanager.facebook.com/" target="_blank" rel="noopener">Open the full Ads Manager on the web</a>
+    </footer>
+  </div>
+</div>
+
+<div id="scrim" class="scrim" hidden></div>
+<div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <h2 id="sheetTitle"></h2>
+  <p id="sheetBody"></p>
+  <div class="actions">
+    <button id="sheetCancel" class="btn ghost">Cancel</button>
+    <button id="sheetOk" class="btn">Confirm</button>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- config ----------
+  var API_HOST = "https://graph.facebook.com/";
+  var DEFAULT_VER = "v23.0";
+  var PRESETS = [["today","Today"],["yesterday","Yesterday"],["last_7d","7 days"],["last_14d","14 days"],["last_30d","30 days"],["this_month","This month"],["last_month","Last month"],["maximum","Lifetime"]];
+  var STATUS = [["all","All"],["active","On"],["off","Off"],["spend","Had spend"]];
+  var INS = "spend,impressions,reach,frequency,cpm,cpc,ctr,inline_link_clicks,actions,action_values,cost_per_action_type,purchase_roas";
+  var TOTAL_INS = "spend,impressions,reach,frequency,cpm,cpc,ctr,inline_link_clicks,actions,action_values,purchase_roas";
+  var LEVEL_FIELDS = {
+    campaign: "id,name,status,effective_status,objective,daily_budget,lifetime_budget",
+    adset: "id,name,status,effective_status,daily_budget,lifetime_budget,campaign{id,name,objective}",
+    ad: "id,name,status,effective_status,campaign{id,name,objective},adset{id,name}"
+  };
+  var OFF_STATES = { campaign: ["PAUSED"], adset: ["PAUSED", "CAMPAIGN_PAUSED"], ad: ["PAUSED", "CAMPAIGN_PAUSED", "ADSET_PAUSED"] };
+  var LEVEL_WORD = { campaign: "campaign", adset: "ad set", ad: "ad" };
+  var ZERO_DEC = { CLP: 1, COP: 1, CRC: 1, HUF: 1, ISK: 1, IDR: 1, JPY: 1, KRW: 1, PYG: 1, TWD: 1, VND: 1 };
+  var PURCH = ["omni_purchase", "purchase", "offsite_conversion.fb_pixel_purchase"];
+  var ATC = ["omni_add_to_cart", "add_to_cart", "offsite_conversion.fb_pixel_add_to_cart"];
+  var CHECKOUT = ["omni_initiated_checkout", "initiate_checkout", "offsite_conversion.fb_pixel_initiate_checkout"];
+  // What counts as a "result" for each campaign goal.
+  var RESULT_MAP = [
+    [/SALES|CONVERSIONS|CATALOG/, PURCH, "Purchases"],
+    [/LEAD/, ["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead"], "Leads"],
+    [/TRAFFIC|LINK_CLICKS/, ["link_click"], "Link clicks"],
+    [/MESSAGES/, ["onsite_conversion.messaging_conversation_started_7d"], "Conversations"],
+    [/APP/, ["omni_app_install", "mobile_app_install", "app_install"], "App installs"],
+    [/VIDEO/, ["video_view"], "Video views"],
+    [/ENGAGEMENT|POST|PAGE_LIKES|EVENT/, ["post_engagement"], "Post engagements"]
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  function store(k, v) {
+    try {
+      if (v === undefined) return localStorage.getItem("pam:" + k);
+      if (v === null) localStorage.removeItem("pam:" + k); else localStorage.setItem("pam:" + k, v);
+    } catch (e) { return null; }
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  var token = store("token") || "";
+  var ver = store("ver"); if (ver === null) ver = DEFAULT_VER;
+
+  var S = {
+    accounts: [], acct: null, currency: "USD",
+    preset: store("preset") || "last_7d",
+    level: store("level") || "campaign",
+    status: store("status") || "all",
+    sort: store("sort") || "spend",
+    campaign: null, adset: null,
+    list: { rows: [], next: null, loaded: false, error: null, at: 0, stale: false },
+    totals: { row: null, error: null, at: 0, stale: false },
+    chart: { rows: [], error: null, sel: -1, loaded: false },
+    expanded: {}, pending: {}, lastLoad: 0
+  };
+  if (!PRESETS.some(function (p) { return p[0] === S.preset; })) S.preset = "last_7d";
+  if (!LEVEL_FIELDS[S.level]) S.level = "campaign";
+  if (!/^(spend|results|cpr|roas|impressions|ctr)$/.test(S.sort)) S.sort = "spend";
+
+  // ---------- Meta Graph API ----------
+  function base() { return API_HOST + (ver ? ver.replace(/^\/|\/$/g, "") + "/" : ""); }
+  function query(params) {
+    var q = new URLSearchParams();
+    Object.keys(params || {}).forEach(function (k) {
+      var v = params[k];
+      if (v == null) return;
+      q.set(k, typeof v === "object" ? JSON.stringify(v) : String(v));
+    });
+    q.set("access_token", token);
+    return q;
+  }
+  function mkErr(e, status) {
+    var c = e.code;
+    var kind = (c === 190 || c === 102 || c === 463 || c === 467) ? "auth"
+      : (c === 4 || c === 17 || c === 32 || c === 613 || c === 80000 || c === 80004) ? "rate"
+      : (c === 2635 || c === 2500 && /version/i.test(e.message || "")) ? "version"
+      : (c === 10 || (c >= 200 && c < 300)) ? "perm" : "api";
+    return { kind: kind, code: c, message: e.error_user_msg || e.message || ("Meta returned an error (" + status + ").") };
+  }
+  async function call(url, opts) {
+    var r;
+    try { r = await fetch(url, opts); }
+    catch (e) { throw { kind: "network", message: "Couldn't reach Meta. Check your connection and try again." }; }
+    var j = null;
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok || (j && j.error)) throw mkErr((j && j.error) || {}, r.status);
+    return j || {};
+  }
+  async function guard(fn) {
+    try { return await fn(); }
+    catch (e) {
+      if (e.kind === "version" && ver) { ver = ""; store("ver", ""); return await fn(); }
+      if (e.kind === "auth") onAuthFail(e);
+      throw e;
+    }
+  }
+  function gget(path, params) { return guard(function () { return call(base() + path + "?" + query(params), { cache: "no-store" }); }); }
+  function gnext(url) { return guard(function () { return call(url, { cache: "no-store" }); }); }
+  function gpost(path, params) { return guard(function () { return call(base() + path, { method: "POST", body: query(params) }); }); }
+
+  // Local copy of the last answer, so the app opens instantly.
+  function cget(k) { try { var v = localStorage.getItem("pam:c:" + k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function cset(k, data) {
+    var val = JSON.stringify({ at: Date.now(), data: data });
+    try { localStorage.setItem("pam:c:" + k, val); }
+    catch (e) {
+      try {
+        Object.keys(localStorage).forEach(function (x) { if (x.indexOf("pam:c:") === 0) localStorage.removeItem(x); });
+        localStorage.setItem("pam:c:" + k, val);
+      } catch (x) {}
+    }
+  }
+  function clearCache() { try { Object.keys(localStorage).forEach(function (x) { if (x.indexOf("pam:c:") === 0) localStorage.removeItem(x); }); } catch (e) {} }
+
+  // ---------- numbers ----------
+  function num(v) {
+    if (v == null || v === "") return null;
+    var n = parseFloat(String(v).replace(/[%,\s]/g, ""));
+    return isFinite(n) ? n : null;
+  }
+  function pick(arr, types) {
+    if (!Array.isArray(arr)) return null;
+    for (var i = 0; i < types.length; i++) {
+      for (var j = 0; j < arr.length; j++) if (arr[j].action_type === types[i]) return num(arr[j].value);
+    }
+    return null;
+  }
+  function roasOf(ins) {
+    var r = pick(ins.purchase_roas, PURCH);
+    if (r == null && Array.isArray(ins.purchase_roas) && ins.purchase_roas[0]) r = num(ins.purchase_roas[0].value);
+    if (r == null) { var v = pick(ins.action_values, PURCH), s = num(ins.spend); if (v != null && s) r = v / s; }
+    return r;
+  }
+  function resultFor(objective, ins) {
+    var spend = num(ins.spend);
+    var o = String(objective || "").toUpperCase();
+    if (/AWARENESS|REACH/.test(o)) {
+      var reach = num(ins.reach);
+      return { n: reach, label: "Reach", cost: reach && spend != null ? spend / reach * 1000 : null, costLabel: "Per 1,000 reached" };
+    }
+    var m = null;
+    for (var i = 0; i < RESULT_MAP.length; i++) if (RESULT_MAP[i][0].test(o)) { m = RESULT_MAP[i]; break; }
+    if (!m) m = [null, PURCH, "Purchases"];
+    var n = pick(ins.actions, m[1]);
+    if (n == null && m[2] === "Link clicks") n = num(ins.inline_link_clicks);
+    var cost = pick(ins.cost_per_action_type, m[1]);
+    if (cost == null && n && spend != null) cost = spend / n;
+    return { n: n, label: m[2], cost: cost, costLabel: "Per result" };
+  }
+  function minor(v) { var n = num(v); if (n == null) return null; return ZERO_DEC[S.currency] ? n : n / 100; }
+
+  function money(n, opts) {
+    if (n == null) return "—";
+    var big = Math.abs(n) >= 10000, short = opts && opts.short;
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: "currency", currency: S.currency,
+        maximumFractionDigits: big ? 0 : 2, minimumFractionDigits: big || short ? 0 : 2,
+        notation: short && Math.abs(n) >= 1000 ? "compact" : "standard"
+      }).format(n);
+    } catch (e) { return n.toFixed(2) + " " + S.currency; }
+  }
+  function count(n) {
+    if (n == null) return "—";
+    if (Math.abs(n) >= 100000) return new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n);
+    return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(n);
+  }
+  function dec(n, d) { return n == null ? "—" : n.toFixed(d == null ? 2 : d); }
+  function pct(n) { return n == null ? "—" : n.toFixed(2) + "%"; }
+  function human(s) { s = String(s || "").replace(/^OUTCOME_/, "").replace(/[_.]+/g, " ").toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function ago(t) {
+    if (!t) return "";
+    var s = Math.max(0, Math.round((Date.now() - t) / 1000));
+    if (s < 45) return "Updated just now";
+    var m = Math.round(s / 60);
+    if (m < 60) return "Updated " + m + " min ago";
+    var h = Math.round(m / 60);
+    return h < 24 ? "Updated " + h + " h ago" : "Updated " + Math.round(h / 24) + " d ago";
+  }
+  function fmtDay(iso, monthly) {
+    var p = String(iso || "").split("-");
+    if (p.length < 3) return iso || "";
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return d.toLocaleDateString(undefined, monthly ? { month: "short", year: "2-digit" } : { month: "short", day: "numeric" });
+  }
+  function statusPill(eff) {
+    switch (String(eff || "").toUpperCase()) {
+      case "ACTIVE": return ["Active", "good"];
+      case "PAUSED": return ["Off", "off"];
+      case "CAMPAIGN_PAUSED": return ["Campaign off", "off"];
+      case "ADSET_PAUSED": return ["Ad set off", "off"];
+      case "DISAPPROVED": return ["Rejected", "bad"];
+      case "PENDING_REVIEW": return ["In review", "warn"];
+      case "PREAPPROVED": return ["Approved", "good"];
+      case "IN_PROCESS": return ["Processing", "warn"];
+      case "WITH_ISSUES": return ["Has issues", "warn"];
+      case "PENDING_BILLING_INFO": return ["Billing needed", "bad"];
+      case "ARCHIVED": return ["Archived", "off"];
+      case "DELETED": return ["Deleted", "off"];
+    }
+    return [eff ? human(eff) : "Unknown", "off"];
+  }
+  var ACCOUNT_STATUS = { 1: null, 2: ["bad", "This account is disabled."], 3: ["bad", "This account has an unpaid balance, so ads are paused."], 7: ["warn", "This account is under risk review."], 8: ["warn", "This account is waiting on a payment to settle."], 9: ["warn", "This account is in a grace period for a payment problem."], 100: ["warn", "This account is about to close."], 101: ["bad", "This account is closed."] };
+
+  // ---------- UI helpers ----------
+  var toastTimer;
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 3600);
+  }
+  var sheetResolve = null;
+  function ask(title, body, okLabel, danger) {
+    $("sheetTitle").textContent = title; $("sheetBody").textContent = body;
+    var ok = $("sheetOk"); ok.textContent = okLabel; ok.className = "btn" + (danger ? " danger" : "");
+    $("sheet").hidden = false; $("scrim").hidden = false; ok.focus();
+    return new Promise(function (r) { sheetResolve = r; });
+  }
+  function closeSheet(v) { $("sheet").hidden = true; $("scrim").hidden = true; if (sheetResolve) { var r = sheetResolve; sheetResolve = null; r(v); } }
+  $("sheetOk").addEventListener("click", function () { closeSheet(true); });
+  $("sheetCancel").addEventListener("click", function () { closeSheet(false); });
+  $("scrim").addEventListener("click", function () { closeSheet(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(false); });
+
+  function errMsg(e) {
+    if (!e) return "Something went wrong.";
+    if (e.kind === "rate") return "Meta is limiting requests right now. Wait a minute, then tap Retry.";
+    if (e.kind === "perm") return "Your access key doesn't have permission for this. Make sure it includes ads_read and ads_management, and that your Facebook user has access to this ad account. (" + e.message + ")";
+    return e.message || "Something went wrong.";
+  }
+  function errorBox(e, retry) {
+    var div = document.createElement("div");
+    div.className = "notice " + (e && e.kind === "rate" ? "warn" : "bad");
+    div.innerHTML = "<div>" + esc(errMsg(e)) + "</div>";
+    if (retry) {
+      var acts = document.createElement("div"); acts.className = "actions";
+      var b = document.createElement("button"); b.className = "btn ghost"; b.textContent = "Retry";
+      b.addEventListener("click", retry); acts.appendChild(b); div.appendChild(acts);
+    }
+    return div;
+  }
+
+  // ---------- views ----------
+  function show(view) {
+    $("setup").hidden = view !== "setup";
+    $("settings").hidden = view !== "settings";
+    $("main").hidden = view !== "main";
+    $("refresh").hidden = view !== "main";
+    $("openSettings").hidden = view === "setup";
+    if (view === "setup") { $("acct").innerHTML = "<option>Not connected</option>"; $("acct").disabled = true; }
+    else $("acct").disabled = false;
+    window.scrollTo(0, 0);
+  }
+
+  function onAuthFail(e) {
+    if (!token) return;
+    $("setupError").hidden = false;
+    $("setupError").textContent = "Meta stopped accepting your access key (" + (e.message || "expired") + "). Paste a new one to keep going.";
+    show("setup");
+  }
+
+  // ---------- setup / settings ----------
+  $("saveToken").addEventListener("click", async function () {
+    var v = $("tokenInput").value.replace(/\s+/g, "");
+    var err = $("setupError");
+    if (v.length < 20) { err.hidden = false; err.textContent = "That doesn't look like a full access key. Copy the whole thing and try again."; return; }
+    var btn = $("saveToken"); btn.disabled = true; btn.textContent = "Checking…"; err.hidden = true;
+    var old = token; token = v;
+    try {
+      await call(base() + "me?" + query({ fields: "id,name" }), { cache: "no-store" });
+      store("token", token); clearCache();
+      $("tokenInput").value = "";
+      await start();
+    } catch (e) {
+      token = old;
+      err.hidden = false;
+      err.textContent = e.kind === "auth" ? "Meta didn't accept that key. It may have expired or been copied incompletely." : errMsg(e);
+    }
+    btn.disabled = false; btn.textContent = "Connect";
+  });
+
+  $("openSettings").addEventListener("click", function () { openSettings(); });
+  $("closeSettings").addEventListener("click", function () {
+    var v = $("apiVer").value.trim();
+    if (v !== ver) { ver = v; store("ver", v); }
+    show("main"); if (S.acct) loadAll(true);
+  });
+  $("replaceKey").addEventListener("click", function () { $("setupError").hidden = true; show("setup"); $("openSettings").hidden = false; });
+  $("signOut").addEventListener("click", async function () {
+    var ok = await ask("Sign out?", "This removes your access key and saved numbers from this phone.", "Sign out", true);
+    if (!ok) return;
+    token = ""; store("token", null); store("acct", null); clearCache();
+    S.accounts = []; S.acct = null;
+    show("setup");
+  });
+
+  async function openSettings() {
+    show("settings");
+    $("apiVer").value = ver;
+    $("whoami").textContent = "Checking…"; $("keyStatus").textContent = "Checking…";
+    try {
+      var me = await gget("me", { fields: "name" });
+      $("whoami").textContent = me.name || "—";
+    } catch (e) { $("whoami").textContent = "—"; }
+    var info = await tokenInfo();
+    $("keyStatus").textContent = info ? info.text : "Couldn't check";
+  }
+  async function tokenInfo() {
+    try {
+      var d = (await gget("debug_token", { input_token: token })).data || {};
+      var exp = d.expires_at, days = exp ? Math.floor((exp * 1000 - Date.now()) / 86400000) : null;
+      var text = !d.is_valid ? "Not valid" : exp === 0 || exp == null ? "Never expires" : days <= 0 ? "Expires today" : "Expires in " + days + " day" + (days === 1 ? "" : "s");
+      return { exp: exp, days: days, text: text, valid: d.is_valid };
+    } catch (e) { return null; }
+  }
+  async function checkExpiry() {
+    var info = await tokenInfo();
+    if (info && info.days != null && info.exp && info.days <= 7) {
+      pageNotice("warn", "<b>Your access key " + (info.days <= 0 ? "expires today" : "expires in " + info.days + " day" + (info.days === 1 ? "" : "s")) + ".</b> Make a new one (steps 2–3 in Settings → Replace access key) so the app keeps working.");
+    }
+  }
+  function pageNotice(kind, html) {
+    var n = $("pageNotice");
+    if (!html) { n.hidden = true; n.innerHTML = ""; return; }
+    n.hidden = false; n.innerHTML = "<div class='notice " + kind + "'><div>" + html + "</div></div>";
+  }
+
+  // ---------- install hint ----------
+  var deferredPrompt = null;
+  var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  function renderInstall() {
+    var c = $("installCard");
+    if (standalone || store("installDismissed")) { c.hidden = true; return; }
+    var how = deferredPrompt ? "Tap <b>Install</b> to add it to your home screen like a regular app."
+      : isIOS ? "In Safari, tap the <b>Share</b> button, then <b>Add to Home Screen</b>. It opens full screen with its own icon."
+      : "Open your browser menu (⋮) and tap <b>Install app</b> or <b>Add to Home screen</b>.";
+    c.hidden = false;
+    c.innerHTML = "<div><b>Put this on your home screen.</b> " + how + "</div><div class='actions'>" +
+      (deferredPrompt ? "<button class='btn' id='doInstall'>Install</button>" : "") +
+      "<button class='btn ghost' id='hideInstall'>Not now</button></div>";
+    var di = $("doInstall");
+    if (di) di.addEventListener("click", async function () { deferredPrompt.prompt(); try { await deferredPrompt.userChoice; } catch (e) {} deferredPrompt = null; renderInstall(); });
+    $("hideInstall").addEventListener("click", function () { store("installDismissed", "1"); renderInstall(); });
+  }
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferredPrompt = e; renderInstall(); });
+  window.addEventListener("appinstalled", function () { standalone = true; renderInstall(); });
+
+  // ---------- totals ----------
+  var seq = { totals: 0, chart: 0, list: 0 };
+  function acctPath() { return "act_" + S.acct.account_id; }
+
+  async function loadTotals(force) {
+    var my = ++seq.totals, key = "t:" + S.acct.account_id + ":" + S.preset;
+    var c = cget(key);
+    S.totals = c ? { row: c.data, at: c.at, error: null, stale: false } : { row: null, error: null, at: 0, stale: false };
+    renderTotals();
+    if (c && !force && Date.now() - c.at < 60000) return;
+    try {
+      var j = await gget(acctPath() + "/insights", { date_preset: S.preset, fields: TOTAL_INS });
+      if (my !== seq.totals) return;
+      var row = (j.data && j.data[0]) || {};
+      cset(key, row);
+      S.totals = { row: row, at: Date.now(), error: null, stale: false };
+    } catch (e) {
+      if (my !== seq.totals) return;
+      if (S.totals.row && e.kind !== "auth") S.totals.stale = true; else S.totals = { row: null, error: e, at: 0, stale: false };
+    }
+    renderTotals(); doneSpin();
+  }
+  function renderTotals() {
+    var el = $("totals"), t = S.totals;
+    $("freshTotals").textContent = t.at ? ago(t.at) + (t.stale ? " · couldn't refresh" : "") : "";
+    if (t.error) { el.innerHTML = ""; el.appendChild(errorBox(t.error, function () { loadTotals(true); })); return; }
+    if (!t.row) { el.innerHTML = "<div class='skel sm'></div><div class='skel sm' style='width:40%;margin-top:10px'></div>"; return; }
+    var r = t.row, spent = num(r.spend) || 0, purch = pick(r.actions, PURCH);
+    var cpp = purch ? spent / purch : null;
+    function st(lbl, v) { return "<div class='stat'><span class='label'>" + lbl + "</span><span class='v num'>" + v + "</span></div>"; }
+    el.innerHTML =
+      "<div class='hero'>" +
+        "<div class='stat'><span class='label'>Amount spent</span><span class='spent num'>" + money(spent) + "</span></div>" +
+        "<div class='hero-side'>" + st("Purchases", count(purch)) + st("Per purchase", money(cpp)) + st("ROAS", dec(roasOf(r))) + st("Purchase value", money(pick(r.action_values, PURCH), { short: true })) + "</div>" +
+      "</div>" +
+      "<div class='mini'>" +
+        st("Impressions", count(num(r.impressions))) + st("Reach", count(num(r.reach))) + st("CPM", money(num(r.cpm))) + st("CTR (all)", pct(num(r.ctr))) +
+        st("Link clicks", count(num(r.inline_link_clicks))) + st("CPC (all)", money(num(r.cpc))) + st("Adds to cart", count(pick(r.actions, ATC))) + st("Checkouts", count(pick(r.actions, CHECKOUT))) +
+      "</div>";
+  }
+
+  // ---------- chart ----------
+  async function loadChart(force) {
+    var single = S.preset === "today" || S.preset === "yesterday";
+    $("chartPanel").hidden = single;
+    if (single) { seq.chart++; return; }
+    var monthly = S.preset === "maximum", my = ++seq.chart, key = "d:" + S.acct.account_id + ":" + S.preset;
+    $("chartLbl").textContent = monthly ? "Monthly spend" : "Daily spend";
+    var c = cget(key);
+    S.chart = { rows: c ? c.data : [], error: null, sel: c ? c.data.length - 1 : -1, loaded: !!c, monthly: monthly };
+    renderChart();
+    if (c && !force && Date.now() - c.at < 60000) return;
+    try {
+      var rows = [], j = await gget(acctPath() + "/insights", { date_preset: S.preset, time_increment: monthly ? "monthly" : 1, fields: "spend,actions,action_values,purchase_roas", limit: 500 });
+      rows = rows.concat(j.data || []);
+      for (var pg = 0; pg < 3 && j.paging && j.paging.next; pg++) { j = await gnext(j.paging.next); rows = rows.concat(j.data || []); }
+      if (my !== seq.chart) return;
+      rows.sort(function (a, b) { return a.date_start < b.date_start ? -1 : 1; });
+      cset(key, rows);
+      S.chart.rows = rows; S.chart.loaded = true; S.chart.error = null;
+      if (S.chart.sel < 0 || S.chart.sel >= rows.length) S.chart.sel = rows.length - 1;
+    } catch (e) {
+      if (my !== seq.chart) return;
+      if (!S.chart.loaded || e.kind === "auth") { S.chart.error = e; S.chart.rows = []; }
+    }
+    renderChart();
+  }
+  function niceMax(v) {
+    if (!(v > 0)) return 1;
+    var e = Math.pow(10, Math.floor(Math.log10(v))), f = v / e;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e;
+  }
+  function renderChart() {
+    var el = $("chart"), c = S.chart;
+    $("readout").innerHTML = "";
+    if (c.error) { el.innerHTML = ""; el.appendChild(errorBox(c.error, function () { loadChart(true); })); return; }
+    if (!c.loaded) { el.innerHTML = "<div class='skel' style='height:120px'></div>"; return; }
+    if (!c.rows.length) { el.innerHTML = "<div class='empty'>No spend in this range.</div>"; return; }
+    var W = 340, H = 150, L = 46, R = 6, T = 10, B = 22, pw = W - L - R, ph = H - T - B;
+    var vals = c.rows.map(function (r) { return num(r.spend) || 0; });
+    var max = niceMax(Math.max.apply(null, vals));
+    var n = vals.length, slot = pw / n, bw = Math.max(2, Math.min(28, slot * 0.68));
+    var y = function (v) { return T + ph - (v / max) * ph; };
+    var s = "<svg viewBox='0 0 " + W + " " + H + "' role='img' aria-label='Spend per " + (c.monthly ? "month" : "day") + "'>";
+    [0, 0.5, 1].forEach(function (f) {
+      var yy = y(max * f).toFixed(1);
+      s += "<line class='grid' x1='" + L + "' x2='" + (W - R) + "' y1='" + yy + "' y2='" + yy + "'/>";
+      s += "<text class='axis' x='" + (L - 6) + "' y='" + (+yy + 3.5) + "' text-anchor='end'>" + esc(money(max * f, { short: true })) + "</text>";
+    });
+    vals.forEach(function (v, i) {
+      var x = L + slot * i + (slot - bw) / 2, h = Math.max(v > 0 ? 1.5 : 0, T + ph - y(v));
+      s += "<rect class='b" + (i === c.sel ? " sel" : "") + "' x='" + x.toFixed(1) + "' y='" + (T + ph - h).toFixed(1) + "' width='" + bw.toFixed(1) + "' height='" + h.toFixed(1) + "' rx='2'/>";
+      s += "<rect class='hit' data-i='" + i + "' x='" + (L + slot * i).toFixed(1) + "' y='" + T + "' width='" + slot.toFixed(1) + "' height='" + (ph + B) + "'/>";
+    });
+    s += "<text class='axis' x='" + L + "' y='" + (H - 5) + "'>" + esc(fmtDay(c.rows[0].date_start, c.monthly)) + "</text>";
+    if (n > 1) s += "<text class='axis' x='" + (W - R) + "' y='" + (H - 5) + "' text-anchor='end'>" + esc(fmtDay(c.rows[n - 1].date_start, c.monthly)) + "</text>";
+    el.innerHTML = s + "</svg>";
+    var r = c.rows[c.sel];
+    if (r) {
+      var parts = ["<b>" + esc(fmtDay(r.date_start, c.monthly)) + "</b>", "<span class='num'>" + money(num(r.spend) || 0) + "</span>"];
+      var pu = pick(r.actions, PURCH); if (pu != null) parts.push(count(pu) + " purchases");
+      var ro = roasOf(r); if (ro != null) parts.push("ROAS " + dec(ro));
+      $("readout").innerHTML = parts.join(" · ");
+    }
+  }
+  $("chart").addEventListener("click", function (e) {
+    var i = e.target && e.target.getAttribute && e.target.getAttribute("data-i");
+    if (i == null) return; S.chart.sel = +i; renderChart();
+  });
+
+  // ---------- list ----------
+  function listEdge() {
+    if (S.level === "campaign") return acctPath() + "/campaigns";
+    if (S.level === "adset") return S.campaign ? S.campaign.id + "/adsets" : acctPath() + "/adsets";
+    return S.adset ? S.adset.id + "/ads" : S.campaign ? S.campaign.id + "/ads" : acctPath() + "/ads";
+  }
+  function listParams() {
+    var p = { fields: LEVEL_FIELDS[S.level] + ",insights.date_preset(" + S.preset + "){" + INS + "}", limit: 50 };
+    if (S.status === "active") p.effective_status = ["ACTIVE"];
+    else if (S.status === "off") p.effective_status = OFF_STATES[S.level];
+    return p;
+  }
+  function listKey() { return "l:" + S.acct.account_id + ":" + S.level + ":" + S.preset + ":" + S.status + ":" + (S.campaign ? S.campaign.id : "") + ":" + (S.adset ? S.adset.id : ""); }
+  function norm(e) {
+    var ins = (e.insights && e.insights.data && e.insights.data[0]) || {};
+    var obj = e.objective || (e.campaign && e.campaign.objective) || "";
+    return {
+      id: e.id, name: e.name, status: e.status, eff: e.effective_status, objective: obj,
+      daily: e.daily_budget, lifetime: e.lifetime_budget, campaign: e.campaign || null, adset: e.adset || null,
+      ins: ins, spend: num(ins.spend) || 0, res: resultFor(obj, ins), roas: roasOf(ins),
+      impressions: num(ins.impressions), ctr: num(ins.ctr)
+    };
+  }
+  function keep(r) {
+    if (/DELETED|ARCHIVED/.test(String(r.eff || "").toUpperCase())) return false;
+    if (S.status === "spend" && !(r.spend > 0)) return false;
+    return true;
+  }
+  async function loadList(force) {
+    var my = ++seq.list, key = listKey(), c = cget(key);
+    S.list = c ? { rows: c.data, next: null, loaded: true, error: null, at: c.at, stale: false } : { rows: [], next: null, loaded: false, error: null, at: 0, stale: false };
+    renderList();
+    if (c && !force && Date.now() - c.at < 60000) return;
+    try {
+      var j = await gget(listEdge(), listParams());
+      if (my !== seq.list) return;
+      var rows = (j.data || []).map(norm);
+      cset(key, rows);
+      S.list = { rows: rows, next: (j.paging && j.paging.next) || null, loaded: true, error: null, at: Date.now(), stale: false };
+    } catch (e) {
+      if (my !== seq.list) return;
+      if (S.list.loaded && e.kind !== "auth") S.list.stale = true;
+      else S.list = { rows: [], next: null, loaded: false, error: e, at: 0, stale: false };
+    }
+    renderList(); doneSpin();
+  }
+  async function loadMore() {
+    if (!S.list.next) return;
+    var btn = $("loadMore"), my = seq.list; btn.disabled = true; btn.textContent = "Loading…";
+    try {
+      var j = await gnext(S.list.next);
+      if (my !== seq.list) return;
+      S.list.rows = S.list.rows.concat((j.data || []).map(norm));
+      S.list.next = (j.paging && j.paging.next) || null;
+    } catch (e) { toast(errMsg(e)); }
+    btn.disabled = false; btn.textContent = "Load more";
+    renderList();
+  }
+  function sorted(rows) {
+    var f = {
+      spend: function (r) { return r.spend; }, results: function (r) { return r.res.n; },
+      cpr: function (r) { return r.res.cost == null ? null : -r.res.cost; }, roas: function (r) { return r.roas; },
+      impressions: function (r) { return r.impressions; }, ctr: function (r) { return r.ctr; }
+    }[S.sort];
+    return rows.slice().sort(function (a, b) {
+      var x = f(a), y = f(b);
+      if (x == null && y == null) return b.spend - a.spend;
+      if (x == null) return 1; if (y == null) return -1;
+      return y - x || b.spend - a.spend;
+    });
+  }
+  function budget(r) {
+    var d = minor(r.daily), l = minor(r.lifetime);
+    if (d) return money(d, { short: true }) + "/day";
+    if (l) return money(l, { short: true }) + " lifetime";
+    if (S.level === "adset") return "Campaign budget";
+    if (S.level === "campaign") return "Ad set budgets";
+    return "";
+  }
+  function kpi(label, val, small) { return "<div><dt>" + label + "</dt><dd>" + val + (small ? "<small>" + esc(small) + "</small>" : "") + "</dd></div>"; }
+  function rowHtml(r) {
+    var d = statusPill(r.eff), on = String(r.status).toUpperCase() === "ACTIVE", ins = r.ins;
+    var locked = /DELETED|ARCHIVED/.test(String(r.status).toUpperCase()) || S.pending[r.id];
+    var sub = [];
+    if (S.level === "campaign" && r.objective) sub.push(human(r.objective));
+    if (S.level === "adset" && r.campaign && !S.campaign) sub.push(r.campaign.name);
+    if (S.level === "ad" && r.adset && !S.adset) sub.push(r.adset.name);
+    var b = S.level !== "ad" ? budget(r) : ""; if (b) sub.push(b);
+    var drill = S.level !== "ad";
+    var html = "<article class='row" + (on ? "" : " dim") + "' data-id='" + esc(r.id) + "'>" +
+      "<div class='row-head'>" +
+        "<label class='switch'><input type='checkbox' id='sw-" + esc(r.id) + "' data-act='toggle' aria-label='" + esc((on ? "Turn off " : "Turn on ") + r.name) + "'" + (on ? " checked" : "") + (locked ? " disabled" : "") + "><span></span></label>" +
+        "<button class='row-title' data-act='" + (drill ? "open" : "more") + "'>" +
+          "<span class='n'>" + esc(r.name) + (drill ? " <span class='go'>›</span>" : "") + "</span>" +
+          "<span class='sub'><span class='pill " + d[1] + "'>" + esc(d[0]) + "</span>" + sub.map(function (x) { return "<span>" + esc(x) + "</span>"; }).join("<span>·</span>") + "</span>" +
+        "</button>" +
+      "</div>" +
+      "<dl class='kpis'>" +
+        kpi("Results", count(r.res.n), r.res.label) +
+        kpi(r.res.costLabel === "Per result" ? "Per result" : "Per 1k", money(r.res.cost)) +
+        kpi("Spent", money(r.spend)) +
+        kpi("ROAS", dec(r.roas)) +
+      "</dl>";
+    if (S.expanded[r.id]) {
+      html += "<dl class='kpis more'>" +
+        kpi("Purchases", count(pick(ins.actions, PURCH))) + kpi("Purch. value", money(pick(ins.action_values, PURCH), { short: true })) +
+        kpi("Impressions", count(r.impressions)) + kpi("Reach", count(num(ins.reach))) +
+        kpi("CPM", money(num(ins.cpm))) + kpi("CTR (all)", pct(r.ctr)) +
+        kpi("CPC (all)", money(num(ins.cpc))) + kpi("Link clicks", count(num(ins.inline_link_clicks))) +
+        kpi("Frequency", dec(num(ins.frequency))) + kpi("Adds to cart", count(pick(ins.actions, ATC))) +
+        kpi("Checkouts", count(pick(ins.actions, CHECKOUT))) +
+      "</dl>";
+    }
+    html += "<div class='row-foot'><button class='link-btn' data-act='more'>" + (S.expanded[r.id] ? "Fewer metrics" : "More metrics") + "</button>" +
+      (drill ? "<button class='link-btn' data-act='open'>" + (S.level === "campaign" ? "Ad sets" : "Ads") + " ›</button>" : "") + "</div></article>";
+    return html;
+  }
+  function visibleRows() { return sorted(S.list.rows.filter(keep)); }
+  function renderList() {
+    var el = $("list"), L = S.list;
+    ["campaign", "adset", "ad"].forEach(function (lv) { $("tab-" + lv).setAttribute("aria-selected", String(lv === S.level)); });
+    renderCrumbs();
+    $("freshList").textContent = L.at ? ago(L.at) + (L.stale ? " · couldn't refresh, showing last data" : "") : "";
+    $("loadMore").hidden = !(L.loaded && L.next);
+    if (L.error) { el.innerHTML = ""; el.appendChild(errorBox(L.error, function () { loadList(true); })); return; }
+    if (!L.loaded) { el.innerHTML = "<div class='skel'></div><div class='skel'></div><div class='skel'></div>"; return; }
+    var rows = visibleRows();
+    if (!rows.length) {
+      var what = S.level === "campaign" ? "campaigns" : S.level === "adset" ? "ad sets" : "ads";
+      el.innerHTML = "<div class='empty'>No " + what + " match these filters" + (S.status !== "all" ? ". Try <b>All</b>." : ".") + "</div>";
+      return;
+    }
+    el.innerHTML = rows.map(rowHtml).join("");
+  }
+  function renderCrumbs() {
+    var c = $("crumbs"), parts = [];
+    if (S.campaign && S.level !== "campaign") parts.push(["campaign", "Campaign: " + S.campaign.name]);
+    if (S.adset && S.level === "ad") parts.push(["adset", "Ad set: " + S.adset.name]);
+    c.hidden = !parts.length;
+    c.innerHTML = parts.map(function (p) {
+      return "<span class='crumb'><span>" + esc(p[1]) + "</span><button data-clear='" + p[0] + "' aria-label='Clear filter'>×</button></span>";
+    }).join("");
+  }
+  $("crumbs").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-clear]"); if (!b) return;
+    if (b.getAttribute("data-clear") === "campaign") { S.campaign = null; S.adset = null; } else S.adset = null;
+    loadList();
+  });
+  function findRow(id) { for (var i = 0; i < S.list.rows.length; i++) if (S.list.rows[i].id === id) return S.list.rows[i]; return null; }
+
+  $("list").addEventListener("click", function (e) {
+    var actEl = e.target.closest("[data-act]"); if (!actEl) return;
+    var art = e.target.closest("article"); if (!art) return;
+    var r = findRow(art.getAttribute("data-id")); if (!r) return;
+    var act = actEl.getAttribute("data-act");
+    if (act === "toggle") { e.preventDefault(); toggle(r); return; }
+    if (act === "more") { S.expanded[r.id] = !S.expanded[r.id]; renderList(); return; }
+    if (act === "open") {
+      if (S.level === "campaign") { S.campaign = { id: r.id, name: r.name }; S.adset = null; setLevel("adset"); }
+      else if (S.level === "adset") { S.adset = { id: r.id, name: r.name }; if (r.campaign) S.campaign = { id: r.campaign.id, name: r.campaign.name }; setLevel("ad"); }
+    }
+  });
+
+  // ---------- on / off ----------
+  async function toggle(r) {
+    if (S.pending[r.id]) return;
+    var on = String(r.status).toUpperCase() === "ACTIVE", word = LEVEL_WORD[S.level];
+    var ok = on
+      ? await ask("Turn off " + word + "?", "“" + r.name + "” stops delivering right away. You can turn it back on any time.", "Turn off", true)
+      : await ask("Turn on " + word + "?", "“" + r.name + "” starts delivering and spending again" + (S.level !== "campaign" ? ", as long as its campaign" + (S.level === "ad" ? " and ad set are" : " is") + " on too" : "") + ".", "Turn on", false);
+    if (!ok) return;
+    S.pending[r.id] = true; renderList();
+    try {
+      var res = await gpost(r.id, { status: on ? "PAUSED" : "ACTIVE" });
+      if (res && res.success === false) throw { message: "Meta didn't apply the change." };
+      r.status = on ? "PAUSED" : "ACTIVE";
+      if (on) r.eff = "PAUSED"; else if (r.eff === "PAUSED") r.eff = "ACTIVE";
+      toast(on ? "Turned off" : "Turned on");
+    } catch (e) {
+      toast(e.kind === "network" ? "Couldn't confirm the change. Refreshing to show its real state." : errMsg(e));
+    }
+    delete S.pending[r.id];
+    renderList();
+    setTimeout(function () { loadList(true); }, 1500);
+  }
+
+  // ---------- controls ----------
+  function setLevel(lv) { S.level = lv; store("level", lv); loadList(); }
+  ["campaign", "adset", "ad"].forEach(function (lv) {
+    $("tab-" + lv).addEventListener("click", function () { if (S.level !== lv) setLevel(lv); });
+  });
+  function renderChips() {
+    $("presets").innerHTML = PRESETS.map(function (p) { return "<button class='chip' data-v='" + p[0] + "' aria-pressed='" + (p[0] === S.preset) + "'>" + p[1] + "</button>"; }).join("");
+    $("statusChips").innerHTML = STATUS.map(function (p) { return "<button class='chip' data-v='" + p[0] + "' aria-pressed='" + (p[0] === S.status) + "'>" + p[1] + "</button>"; }).join("");
+    $("sort").value = S.sort;
+  }
+  $("presets").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-v]"); if (!b || b.getAttribute("data-v") === S.preset) return;
+    S.preset = b.getAttribute("data-v"); store("preset", S.preset); renderChips(); loadAll();
+  });
+  $("statusChips").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-v]"); if (!b || b.getAttribute("data-v") === S.status) return;
+    S.status = b.getAttribute("data-v"); store("status", S.status); renderChips(); loadList();
+  });
+  $("sort").addEventListener("change", function () { S.sort = $("sort").value; store("sort", S.sort); renderList(); });
+  $("loadMore").addEventListener("click", loadMore);
+  $("acct").addEventListener("change", function () {
+    var a = S.accounts.filter(function (x) { return x.account_id === $("acct").value; })[0];
+    if (a) selectAccount(a);
+  });
+
+  var spinning = false, spinTimer;
+  function doneSpin() { if (spinning) { spinning = false; clearTimeout(spinTimer); $("refresh").classList.remove("spin"); } }
+  $("refresh").addEventListener("click", function () {
+    spinning = true; $("refresh").classList.add("spin");
+    clearTimeout(spinTimer); spinTimer = setTimeout(doneSpin, 15000);
+    loadAll(true);
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && S.acct && !$("main").hidden && Date.now() - S.lastLoad > 120000) loadAll(true);
+  });
+  setInterval(function () {
+    if (S.totals.at) $("freshTotals").textContent = ago(S.totals.at) + (S.totals.stale ? " · couldn't refresh" : "");
+    if (S.list.at) $("freshList").textContent = ago(S.list.at) + (S.list.stale ? " · couldn't refresh, showing last data" : "");
+  }, 30000);
+
+  function loadAll(force) { S.lastLoad = Date.now(); loadTotals(force); loadChart(force); loadList(force); }
+
+  function selectAccount(a) {
+    S.acct = a; S.currency = a.currency || "USD"; store("acct", a.account_id);
+    S.campaign = null; S.adset = null; S.expanded = {};
+    $("acct").value = a.account_id;
+    $("amLink").href = "https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=" + encodeURIComponent(a.account_id);
+    var st = ACCOUNT_STATUS[a.account_status], n = $("acctNotice");
+    n.hidden = !st;
+    n.innerHTML = st ? "<div class='notice " + st[0] + "'><div>" + esc(st[1]) + "</div></div>" : "";
+    loadAll();
+  }
+
+  async function loadAccounts() {
+    var c = cget("accounts");
+    var all = [], j = await gget("me/adaccounts", { fields: "name,account_id,currency,account_status", limit: 100 });
+    all = all.concat(j.data || []);
+    for (var pg = 0; pg < 4 && j.paging && j.paging.next; pg++) { j = await gnext(j.paging.next); all = all.concat(j.data || []); }
+    all.sort(function (a, b) { return (a.account_status === 1 ? 0 : 1) - (b.account_status === 1 ? 0 : 1) || String(a.name).localeCompare(String(b.name)); });
+    cset("accounts", all);
+    return all.length ? all : (c ? c.data : []);
+  }
+
+  async function start() {
+    show("main");
+    renderChips();
+    var cached = cget("accounts");
+    if (cached && cached.data.length) fillAccounts(cached.data);
+    try {
+      var fresh = await loadAccounts();
+      if (!fresh.length) { show("main"); pageNotice("warn", "Your access key works, but no ad accounts came back. Make sure the Facebook user (or system user) behind the key has access to an ad account."); return; }
+      var current = S.acct && S.acct.account_id;
+      fillAccounts(fresh, current);
+    } catch (e) {
+      if (e.kind === "auth") return;
+      if (!cached) pageNotice("bad", esc(errMsg(e)) + " <button class='btn ghost' id='retryStart'>Retry</button>");
+      var rb = $("retryStart"); if (rb) rb.addEventListener("click", function () { pageNotice(); start(); });
+    }
+    checkExpiry();
+  }
+  function fillAccounts(list, keepId) {
+    S.accounts = list;
+    $("acct").innerHTML = list.map(function (a) { return "<option value='" + esc(a.account_id) + "'>" + esc(a.name || a.account_id) + "</option>"; }).join("");
+    var saved = keepId || store("acct");
+    var pick1 = list.filter(function (a) { return a.account_id === saved; })[0] || list[0];
+    if (keepId && S.acct && pick1.account_id === S.acct.account_id) { S.acct = pick1; $("acct").value = pick1.account_id; return; }
+    selectAccount(pick1);
+  }
+
+  // ---------- boot ----------
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("./sw.js").catch(function () {});
+  }
+  renderChips(); renderTotals(); renderList(); renderInstall();
+  if (token) start(); else show("setup");
+})();
+</script>
+</body>
+</html>
