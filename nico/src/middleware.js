@@ -25,9 +25,9 @@ function getDefaultRoute(role) {
 export async function middleware(request) {
     // Si no hay variables de entorno reales, dejar pasar (evita errores en build)
     if (
-        !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-        !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY === 'placeholder-key'
+        !process.env.SUPABASE_URL ||
+        !process.env.SUPABASE_ANON_KEY ||
+        process.env.SUPABASE_ANON_KEY === 'placeholder-key'
     ) {
         return NextResponse.next()
     }
@@ -37,8 +37,8 @@ export async function middleware(request) {
     })
 
     const supabase = createServerClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+        process.env.SUPABASE_URL,
+        process.env.SUPABASE_ANON_KEY,
         {
             cookies: {
                 getAll() {
