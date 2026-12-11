@@ -3,8 +3,8 @@ FROM node:20-alpine AS base
 # --- Stage 1: Install dependencies ---
 FROM base AS deps
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci
+COPY package.json ./
+RUN npm install --no-audit --no-fund
 
 # --- Stage 2: Build the app ---
 FROM base AS builder
