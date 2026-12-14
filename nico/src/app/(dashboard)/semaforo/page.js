@@ -165,6 +165,12 @@ const deliveryOutcome = (p) => {
     return 'por_entregar'
 }
 
+// === Respuesta del cliente a una incidencia (la escribe el cerebro de n8n: Tally o WhatsApp) ===
+const esRespondidaCliente = (p) => !!(p && p.incident_response_summary && String(p.incident_response_summary).trim())
+const pideCambioDireccion = (p) => !!(p && p.manual_review && /direcci/i.test(p.manual_review_note || ''))
+// Resolución derivada de la respuesta: cambio de dirección → 'direccion_incorrecta'; si no → 'reprogramar'
+const resolucionPorRespuesta = (p) => esRespondidaCliente(p) ? (pideCambioDireccion(p) ? 'direccion_incorrecta' : 'reprogramar') : null
+
 const INCIDENT_RESOLUTION = {
     reprogramar: { color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.12)', label: 'Reprogramar', emoji: '🔄' },
     urgente_recuperar: { color: '#EF4444', bg: 'rgba(239, 68, 68, 0.12)', label: 'Perdido', emoji: '💀' },
@@ -193,7 +199,7 @@ function getResolucion(p) {
     if (p.resolution_status === 'enviado') return 'enviado'
     if (p.resolution_status === 'entregado') return 'entregado'
     if (p.resolution_status === 'devuelto') return 'devuelto'
-    if (p.resolution_status === 'incidencia') return 'incidencia'
+    if (p.resolution_status === 'incidencia' || p.resolution_status === 'respondida') return 'incidencia'
     if (p.resolution_status === 'pend_envio') return 'pend_envio'
     if (p.resolution_status === 'cancelado') return 'cancelado'
     // La resolución = estado de TRACKING del envío; lo que decide el bot/cliente
@@ -382,12 +388,47 @@ function mrwDateFromProfile(p) {
     const raw = (p?.incident_dia_franja || '').trim()
     // Acepta franjas con o sin minutos: "(16-20)" o "(16:00-18:30)"
     const m = raw.match(/^([A-Za-zÁÉÍÓÚáéíóúñ]+)\s+(\d{1,2})\s*\((\d{1,2})(?::(\d{2}))?\s*-\s*(\d{1,2})(?::(\d{2}))?\)/)
+    // Formato del formulario Tally / cerebro: "2026-12-15 · Mañana (9:00 – 14:00)"
+    const DIAS_SEM = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+    const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})[^(]*\((\d{1,2})(?::(\d{2}))?\s*[–-]\s*(\d{1,2})(?::(\d{2}))?\)/)
+    if (iso) {
+        const dt = new Date(+iso[1], +iso[2] - 1, +iso[3])
+        const pad = n => String(n).padStart(2, '0')
+        return { texto: `${DIAS_SEM[dt.getDay()]} ${dt.getDate()} de ${pad(+iso[4])}:${iso[5] || '00'} a ${pad(+iso[6])}:${iso[7] || '00'}`, earliest, pidioCliente: true }
+    }
+    const isoDia = raw.match(/^(\d{4})-(\d{2})-(\d{2})/)
+    if (isoDia) {
+        const dt = new Date(+isoDia[1], +isoDia[2] - 1, +isoDia[3])
+        return { texto: `${DIAS_SEM[dt.getDay()]} ${dt.getDate()}`, earliest, pidioCliente: true }
+    }
     if (m) {
         const dia = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase()
         const pad = n => String(n).padStart(2, '0')
         return { texto: `${dia} ${m[2]} de ${pad(+m[3])}:${m[4] || '00'} a ${pad(+m[5])}:${m[6] || '00'}`, earliest, pidioCliente: true }
     }
     return { texto: earliest, earliest, pidioCliente: false }
+}
+
+// Borrador del mensaje a MRW con lo que respondió el cliente (editable antes de enviar)
+function draftMrwMensaje(p) {
+    if (!esRespondidaCliente(p)) return ''
+    const partes = String(p.incident_response_summary).split('|').map(x => x.trim()).filter(Boolean)
+    const get = (pref) => { const x = partes.find(t => t.toLowerCase().startsWith(pref)); return x ? x.slice(x.indexOf(':') + 1).trim() : '' }
+    const f = mrwDateFromProfile(p)
+    const dirNueva = get('nueva dirección') || (pideCambioDireccion(p) ? (p.shipping_address_clean || '') : '')
+    const recibe = get('recibe')
+    const llamar = partes.some(t => /llamar antes/i.test(t))
+    const nota = get('nota')
+    const tel = String(p.phone || '').replace(/[^0-9]/g, '').replace(/^34(?=\d{9}$)/, '')
+    const lineas = []
+    lineas.push(dirNueva
+        ? `El cliente nos indica la dirección completa correcta:\n${dirNueva.replace(/\s*\n\s*/g, ', ')}`
+        : 'El cliente confirma que la dirección de entrega es correcta.')
+    lineas.push(f.pidioCliente ? `Por favor, reprogramar la entrega para el ${f.texto}.` : 'Por favor, reprogramar la entrega lo antes posible.')
+    if (recibe) lineas.push(`Recibe: ${recibe}.`)
+    if (llamar) lineas.push(`Llamar antes de ir${tel ? ` al ${tel}` : ''}.`)
+    if (nota) lineas.push(`Nota del cliente: ${nota}`)
+    return lineas.join('\n')
 }
 
 // Compositor general: cabecera fija (Nº envío / Pedido / Destinatario, auto y visible)
@@ -416,7 +457,7 @@ export default function SemaforoPage() {
     const [allIncidents, setAllIncidents] = useState([]) // incidencias activas (independientes del filtro temporal)
     const [archivedIncidents, setArchivedIncidents] = useState([]) // incidencias archivadas por admin (recogida en oficina, vacaciones…)
     const [resolvedIncidentsMonth, setResolvedIncidentsMonth] = useState([]) // incidencias resueltas últimos 30 días
-    const [incidentSubtab, setIncidentSubtab] = useState('activas') // activas | gestionadas
+    const [incidentSubtab, setIncidentSubtab] = useState('respondidas') // activas | gestionadas
     const [incidentCatFilter, setIncidentCatFilter] = useState(null) // filtro por categoría de resolución (chips clicables)
     const [outcomeFilter, setOutcomeFilter] = useState(null) // filtro por resultado de entrega (gestionadas); null = ocultar entregadas
     const [showCatChips, setShowCatChips] = useState(false) // chips de motivo plegados por defecto
@@ -1061,6 +1102,7 @@ export default function SemaforoPage() {
     const getIncidentCat = useCallback((p) => {
         let r = p.incident_resolution
         if (!r && p.chatwoot_status === 'reprogramar') r = 'reprogramar'
+        if (!r) r = resolucionPorRespuesta(p)
         if (['reprogramar', 'direccion_incorrecta', 'revisar', 'falso_reparto', 'urgente_recuperar', 'incidencia_resuelta'].includes(r)) return r
         const notif = incidentStats.find(n => n.shopify_order_name === p.shopify_order_name)
         const cws = p.chatwoot_status
@@ -1104,11 +1146,13 @@ export default function SemaforoPage() {
             // Reprogramada = ya avisada a MRW por correo (y sin re-incidencia nueva posterior)
             const yaAvisadaMrw = (p) => Array.isArray(p.notes_log) && p.notes_log.some(n => n.type === 'mrw_email') && !p._reIncidentAfterEmail
             // Beeping vive en su propia pestaña (fuera de Activas/Reprogramadas)
+            const esRespondidas = incidentSubtab === 'respondidas'
             let incList = esGestionadas ? resolvedIncidentsMonth
                 : esArchivadas ? archivedIncidents
                 : esBeeping ? allIncidents.filter(esIncidenciaBeeping)
                 : esReprogramadas ? allIncidents.filter(p => yaAvisadaMrw(p) && !esIncidenciaBeeping(p))
-                : allIncidents.filter(p => !yaAvisadaMrw(p) && !esIncidenciaBeeping(p))
+                : esRespondidas ? allIncidents.filter(p => !yaAvisadaMrw(p) && !esIncidenciaBeeping(p) && esRespondidaCliente(p))
+                : allIncidents.filter(p => !yaAvisadaMrw(p) && !esIncidenciaBeeping(p) && !esRespondidaCliente(p))
             // Filtro por categoría de resolución (chips clicables de la barra)
             if (incidentCatFilter) incList = incList.filter(p => getIncidentCat(p) === incidentCatFilter)
             if (esGestionadas) {
@@ -3004,7 +3048,7 @@ export default function SemaforoPage() {
                 <div style={{ width: '2px', backgroundColor: 'var(--border-color)', margin: '0 14px', alignSelf: 'stretch', borderRadius: '1px' }} />
 
                 {/* Grupo 2 (incidencias): Incidencias + Inc. pendientes van juntos */}
-                <button onClick={() => { setFilter('incidencia'); setIncidentSubtab('activas'); setShowDeliveryModal(null) }}
+                <button onClick={() => { setFilter('incidencia'); setIncidentSubtab('respondidas'); setShowDeliveryModal(null) }}
                     className="card transition-all flex items-center gap-1.5"
                     style={{
                         padding: '0.35rem 0.6rem',
@@ -3016,6 +3060,13 @@ export default function SemaforoPage() {
                     <span className="text-[9px] uppercase font-semibold tracking-wider" style={{ color: 'var(--text-muted)' }}>
                         ⚠️ INC HOY · <span style={{ color: 'var(--text-secondary)' }}>{counts.incidencia} total</span>
                     </span>
+                    {(() => {
+                        const nResp = allIncidents.filter(p => esRespondidaCliente(p) && !esIncidenciaBeeping(p) && !(Array.isArray(p.notes_log) && p.notes_log.some(n => n.type === 'mrw_email') && !p._reIncidentAfterEmail)).length
+                        return nResp > 0 ? (
+                            <span className="text-[10px] font-bold" title={`${nResp} incidencias respondidas por el cliente, pendientes de avisar a MRW`}
+                                style={{ backgroundColor: '#EF4444', color: '#fff', borderRadius: '999px', padding: '1px 7px', marginLeft: '4px' }}>📩 {nResp}</span>
+                        ) : null
+                    })()}
                 </button>
                 {/* Incidencias pendientes (fijadas) — pegado a Incidencias */}
                 {(() => {
@@ -3076,10 +3127,12 @@ export default function SemaforoPage() {
                     {(() => {
                         const yaAvisadaMrw = (p) => Array.isArray(p.notes_log) && p.notes_log.some(n => n.type === 'mrw_email') && !p._reIncidentAfterEmail
                         const beepingList = allIncidents.filter(esIncidenciaBeeping)
-                        const activasList = allIncidents.filter(p => !yaAvisadaMrw(p) && !esIncidenciaBeeping(p))
+                        const respList = allIncidents.filter(p => !yaAvisadaMrw(p) && !esIncidenciaBeeping(p) && esRespondidaCliente(p))
+                        const activasList = allIncidents.filter(p => !yaAvisadaMrw(p) && !esIncidenciaBeeping(p) && !esRespondidaCliente(p))
                         const reprogList = allIncidents.filter(p => yaAvisadaMrw(p) && !esIncidenciaBeeping(p))
                         return [
-                            { key: 'activas', label: '🟠 Activas', value: activasList.length, color: '#FB923C', sub: 'sin avisar a MRW' },
+                            { key: 'respondidas', label: '📩 Respondidas', value: respList.length, color: '#10B981', sub: 'el cliente respondió · avisar a MRW', alert: respList.length },
+                            { key: 'activas', label: '🟠 Activas', value: activasList.length, color: '#FB923C', sub: 'esperando respuesta del cliente' },
                             { key: 'reprogramadas', label: '🔄 Reprogramadas', value: reprogList.length, color: '#A78BFA', sub: 'avisadas a MRW · seguimiento' },
                             { key: 'gestionadas', label: '✅ Gestionadas', value: resolvedIncidentsMonth.length, color: '#10B981', sub: incidentMonthMeta.esActual ? `${resolvedIncidentsToday.length} hoy · últimos 30 días` : incidentMonthMeta.label },
                             // Beeping aparte: la pestaña desaparece sola cuando no quede ninguna
@@ -3102,7 +3155,9 @@ export default function SemaforoPage() {
                                 color: incidentSubtab === t.key ? t.color : 'var(--text-secondary)',
                                 cursor: 'pointer',
                             }}>
-                            {t.label} <span className="font-bold ml-1">{t.value}</span>
+                            {t.label} {t.alert > 0
+                                ? <span className="font-bold ml-1" style={{ backgroundColor: '#EF4444', color: '#fff', borderRadius: '999px', padding: '0 6px', fontSize: '11px', display: 'inline-block', minWidth: '18px', textAlign: 'center' }}>{t.value}</span>
+                                : <span className="font-bold ml-1">{t.value}</span>}
                             {t.sub && <span className="text-[9px] ml-1.5 font-normal opacity-70">· {t.sub}</span>}
                         </button>
                     ))}
@@ -3203,7 +3258,8 @@ export default function SemaforoPage() {
                         : incidentSubtab === 'archivadas' ? archivedIncidents
                         : incidentSubtab === 'beeping' ? allIncidents.filter(esIncidenciaBeeping)
                         : incidentSubtab === 'reprogramadas' ? allIncidents.filter(p => _yaAvisadaMrw(p) && !esIncidenciaBeeping(p))
-                        : allIncidents.filter(p => !_yaAvisadaMrw(p) && !esIncidenciaBeeping(p))
+                        : incidentSubtab === 'respondidas' ? allIncidents.filter(p => !_yaAvisadaMrw(p) && !esIncidenciaBeeping(p) && esRespondidaCliente(p))
+                        : allIncidents.filter(p => !_yaAvisadaMrw(p) && !esIncidenciaBeeping(p) && !esRespondidaCliente(p))
                     const catCounts = {}
                     baseInc.forEach(p => { const c = getIncidentCat(p); catCounts[c] = (catCounts[c] || 0) + 1 })
                     const CAT_META = {
@@ -3265,7 +3321,7 @@ export default function SemaforoPage() {
                                         🏷️ Motivo{incidentCatFilter ? `: ${CAT_META[incidentCatFilter]?.label || ''}` : ''} {showCatChips ? '▴' : '▾'}
                                     </button>
                                 )}
-                                {(incidentSubtab === 'activas' || showCatChips) && CAT_ORDER.filter(c => catCounts[c] > 0).map(c => {
+                                {(incidentSubtab === 'activas' || incidentSubtab === 'respondidas' || showCatChips) && CAT_ORDER.filter(c => catCounts[c] > 0).map(c => {
                                     const meta = CAT_META[c]
                                     const activo = incidentCatFilter === c
                                     return (
@@ -3291,7 +3347,7 @@ export default function SemaforoPage() {
                                 <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em', marginRight: '2px' }}>Ordenar:</span>
                                 {[
                                     // Gestionadas y Pendientes no tienen orden por prioridad (usan fecha)
-                                    ...(incidentSubtab === 'activas' || incidentSubtab === 'reprogramadas' ? [{ key: 'prioridad', label: '⚡ Prioridad' }] : []),
+                                    ...(incidentSubtab === 'activas' || incidentSubtab === 'respondidas' || incidentSubtab === 'reprogramadas' ? [{ key: 'prioridad', label: '⚡ Prioridad' }] : []),
                                     { key: 'fecha_desc', label: incidentSubtab === 'gestionadas' ? '📅 Recientes (resueltas)' : '📅 Recientes' },
                                     { key: 'pedido_desc', label: '# Mayor' },
                                     { key: 'pedido_asc', label: '# Menor' },
@@ -3507,10 +3563,12 @@ export default function SemaforoPage() {
                                         let effectiveIncRes = p.incident_resolution
                                         // Fallback 1: Kanal status indicates Cerebro already resolved
                                         if (!effectiveIncRes && p.chatwoot_status === 'reprogramar') effectiveIncRes = 'reprogramar'
+                                        // Fallback 2: respuesta del cliente (formulario o WhatsApp) vía cerebro n8n
+                                        if (!effectiveIncRes) effectiveIncRes = resolucionPorRespuesta(p)
                                         // Motivo for display purposes only (not used for resolution)
                                         const motivo = notif?.motivo || notif?.incident_description || ''
                                         const ir = INCIDENT_RESOLUTION[effectiveIncRes]
-                                        const cw = CHATWOOT_CONFIG[p.chatwoot_status] || CHATWOOT_CONFIG.sin_contacto
+                                        const cw = CHATWOOT_CONFIG[p.chatwoot_status] || (esRespondidaCliente(p) ? { color: '#10B981', bg: 'rgba(16, 185, 129, 0.12)', label: 'Respondió', emoji: '📩' } : CHATWOOT_CONFIG.sin_contacto)
                                         // Semáforo calc
                                         const bPct = p.beeping_delivery_pct
                                         const cPct = p.codify_delivery_pct
@@ -4026,7 +4084,7 @@ export default function SemaforoPage() {
                                                                             setMrwTracking(tracking);
                                                                             setMrwPedido(p.shopify_order_name || '');
                                                                             setMrwDestinatario(p.client_name || '');
-                                                                            setMrwMensaje('');
+                                                                            setMrwMensaje(draftMrwMensaje(p));
                                                                             setMrwTo(MRW_EMAIL);
                                                                             setMrwSubject(`Incidencia envío ${tracking}${p.shopify_order_name ? ' — ' + p.shopify_order_name : ''}`);
                                                                             setMrwInfoOpen(false);
@@ -4431,7 +4489,7 @@ export default function SemaforoPage() {
                                                 {/* Kanal status — clickable link */}
                                                 <td className="px-3 py-2">
                                                     {(() => {
-                                                        const cw = CHATWOOT_CONFIG[p.chatwoot_status] || CHATWOOT_CONFIG.sin_contacto
+                                                        const cw = CHATWOOT_CONFIG[p.chatwoot_status] || (esRespondidaCliente(p) ? { color: '#10B981', bg: 'rgba(16, 185, 129, 0.12)', label: 'Respondió', emoji: '📩' } : CHATWOOT_CONFIG.sin_contacto)
                                                         const chatwootUrl = p.chatwoot_conversation_id
                                                             ? `https://app.getkanal.com/inbox`
                                                             : p.phone
@@ -4614,7 +4672,7 @@ export default function SemaforoPage() {
 
                                                                 {/* Kanal status */}
                                                                 {(() => {
-                                                                    const cw = CHATWOOT_CONFIG[p.chatwoot_status] || CHATWOOT_CONFIG.sin_contacto
+                                                                    const cw = CHATWOOT_CONFIG[p.chatwoot_status] || (esRespondidaCliente(p) ? { color: '#10B981', bg: 'rgba(16, 185, 129, 0.12)', label: 'Respondió', emoji: '📩' } : CHATWOOT_CONFIG.sin_contacto)
                                                                     const chatwootUrl = p.chatwoot_conversation_id
                                                                         ? `https://app.getkanal.com/inbox`
                                                                         : p.phone
