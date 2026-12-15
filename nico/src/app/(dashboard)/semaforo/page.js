@@ -408,7 +408,10 @@ function mrwDateFromProfile(p) {
     const isoDia = raw.match(/^(\d{4})-(\d{2})-(\d{2})/)
     if (isoDia) {
         const dt = ajustar(new Date(+isoDia[1], +isoDia[2] - 1, +isoDia[3]))
-        return { texto: `${DIAS_SEM[dt.getDay()]} ${dt.getDate()}`, earliest, pidioCliente: true }
+        // Franja en palabras (WhatsApp): "2026-12-16 · tarde" → tramos MRW
+        const resto = raw.slice(isoDia[0].length).toLowerCase()
+        const franja = /tarde/.test(resto) ? ' de 16:00 a 18:30' : /ma(ñ|n)ana/.test(resto) ? ' de 09:00 a 14:00' : ''
+        return { texto: `${DIAS_SEM[dt.getDay()]} ${dt.getDate()}${franja}`, earliest, pidioCliente: true }
     }
     if (m) {
         const dia = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase()
