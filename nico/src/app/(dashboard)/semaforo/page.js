@@ -428,11 +428,13 @@ function draftMrwMensaje(p) {
     const recibe = get('recibe')
     const llamar = partes.some(t => /llamar antes/i.test(t))
     const nota = get('nota')
+    // Mensaje redactado por la IA a partir de lo que escribió el cliente por WhatsApp
+    const msgMrw = get('mensaje mrw')
     const tel = String(p.phone || '').replace(/[^0-9]/g, '').replace(/^34(?=\d{9}$)/, '')
     const lineas = []
-    lineas.push(dirNueva
-        ? `El cliente nos indica la dirección completa correcta:\n${dirNueva.replace(/\s*\n\s*/g, ', ')}`
-        : 'El cliente confirma que la dirección de entrega es correcta.')
+    if (dirNueva) lineas.push(`El cliente nos indica la dirección completa correcta:\n${dirNueva.replace(/\s*\n\s*/g, ', ')}`)
+    if (msgMrw) lineas.push(msgMrw)
+    if (!dirNueva && !msgMrw) lineas.push('El cliente confirma que la dirección de entrega es correcta.')
     lineas.push(f.pidioCliente ? `Por favor, reprogramar la entrega para el ${f.texto}.` : 'Por favor, reprogramar la entrega lo antes posible.')
     if (recibe) lineas.push(`Recibe: ${recibe}.`)
     if (llamar) lineas.push(`Llamar antes de ir${tel ? ` al ${tel}` : ''}.`)
