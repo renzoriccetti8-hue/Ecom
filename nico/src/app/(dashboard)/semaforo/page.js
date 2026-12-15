@@ -391,14 +391,23 @@ function mrwDateFromProfile(p) {
     // Formato del formulario Tally / cerebro: "2026-12-15 · Mañana (9:00 – 14:00)"
     const DIAS_SEM = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
     const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})[^(]*\((\d{1,2})(?::(\d{2}))?\s*[–-]\s*(\d{1,2})(?::(\d{2}))?\)/)
+    // MRW no reparte el mismo día ni en fin de semana: si el cliente pide hoy, un día pasado
+    // o un sábado/domingo, se pide el primer día laborable posible.
+    const ajustar = (dt) => {
+        const min = mrwEarliestDelivery(); min.setHours(0, 0, 0, 0)
+        let d = new Date(dt); d.setHours(0, 0, 0, 0)
+        if (d < min) d = min
+        while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1)
+        return d
+    }
     if (iso) {
-        const dt = new Date(+iso[1], +iso[2] - 1, +iso[3])
+        const dt = ajustar(new Date(+iso[1], +iso[2] - 1, +iso[3]))
         const pad = n => String(n).padStart(2, '0')
         return { texto: `${DIAS_SEM[dt.getDay()]} ${dt.getDate()} de ${pad(+iso[4])}:${iso[5] || '00'} a ${pad(+iso[6])}:${iso[7] || '00'}`, earliest, pidioCliente: true }
     }
     const isoDia = raw.match(/^(\d{4})-(\d{2})-(\d{2})/)
     if (isoDia) {
-        const dt = new Date(+isoDia[1], +isoDia[2] - 1, +isoDia[3])
+        const dt = ajustar(new Date(+isoDia[1], +isoDia[2] - 1, +isoDia[3]))
         return { texto: `${DIAS_SEM[dt.getDay()]} ${dt.getDate()}`, earliest, pidioCliente: true }
     }
     if (m) {
@@ -1525,6 +1534,11 @@ export default function SemaforoPage() {
     // === Email a MRW — enviar correo + dejar nota de seguimiento ===
     const sendMrwEmail = useCallback(async (profile, { to, subject, tracking, pedido, destinatario, mensaje, files }) => {
         if (!profile) return
+        // Evita doble envío por doble clic (el estado de React tarda un render en bloquear el botón)
+        if (typeof window !== 'undefined') {
+            if (window.__mrwSendingLock) return
+            window.__mrwSendingLock = true
+        }
         setMrwSending(true)
         try {
             const body = composeMrwBody({ tracking, pedido, destinatario, mensaje })
@@ -1583,6 +1597,7 @@ export default function SemaforoPage() {
                 : `❌ Error de conexión: ${e.message}. El correo PUEDE haberse enviado — comprueba el badge 📧 antes de reenviar.` })
         }
         setMrwSending(false)
+        if (typeof window !== 'undefined') window.__mrwSendingLock = false
         setMrwModalProfile(null)
         setMrwFiles([])
         setTimeout(() => setWaToast(null), 4500)
@@ -3568,7 +3583,7 @@ export default function SemaforoPage() {
                                         // Motivo for display purposes only (not used for resolution)
                                         const motivo = notif?.motivo || notif?.incident_description || ''
                                         const ir = INCIDENT_RESOLUTION[effectiveIncRes]
-                                        const cw = CHATWOOT_CONFIG[p.chatwoot_status] || (esRespondidaCliente(p) ? { color: '#10B981', bg: 'rgba(16, 185, 129, 0.12)', label: 'Respondió', emoji: '📩' } : CHATWOOT_CONFIG.sin_contacto)
+                                        const cw = ((esRespondidaCliente(p) && (!p.chatwoot_status || p.chatwoot_status === 'sin_contacto' || p.chatwoot_status === 'esperando')) ? { color: '#10B981', bg: 'rgba(16, 185, 129, 0.12)', label: 'Respondió', emoji: '📩' } : (CHATWOOT_CONFIG[p.chatwoot_status] || CHATWOOT_CONFIG.sin_contacto))
                                         // Semáforo calc
                                         const bPct = p.beeping_delivery_pct
                                         const cPct = p.codify_delivery_pct
@@ -4489,7 +4504,7 @@ export default function SemaforoPage() {
                                                 {/* Kanal status — clickable link */}
                                                 <td className="px-3 py-2">
                                                     {(() => {
-                                                        const cw = CHATWOOT_CONFIG[p.chatwoot_status] || (esRespondidaCliente(p) ? { color: '#10B981', bg: 'rgba(16, 185, 129, 0.12)', label: 'Respondió', emoji: '📩' } : CHATWOOT_CONFIG.sin_contacto)
+                                                        const cw = ((esRespondidaCliente(p) && (!p.chatwoot_status || p.chatwoot_status === 'sin_contacto' || p.chatwoot_status === 'esperando')) ? { color: '#10B981', bg: 'rgba(16, 185, 129, 0.12)', label: 'Respondió', emoji: '📩' } : (CHATWOOT_CONFIG[p.chatwoot_status] || CHATWOOT_CONFIG.sin_contacto))
                                                         const chatwootUrl = p.chatwoot_conversation_id
                                                             ? `https://app.getkanal.com/inbox`
                                                             : p.phone
@@ -4672,7 +4687,7 @@ export default function SemaforoPage() {
 
                                                                 {/* Kanal status */}
                                                                 {(() => {
-                                                                    const cw = CHATWOOT_CONFIG[p.chatwoot_status] || (esRespondidaCliente(p) ? { color: '#10B981', bg: 'rgba(16, 185, 129, 0.12)', label: 'Respondió', emoji: '📩' } : CHATWOOT_CONFIG.sin_contacto)
+                                                                    const cw = ((esRespondidaCliente(p) && (!p.chatwoot_status || p.chatwoot_status === 'sin_contacto' || p.chatwoot_status === 'esperando')) ? { color: '#10B981', bg: 'rgba(16, 185, 129, 0.12)', label: 'Respondió', emoji: '📩' } : (CHATWOOT_CONFIG[p.chatwoot_status] || CHATWOOT_CONFIG.sin_contacto))
                                                                     const chatwootUrl = p.chatwoot_conversation_id
                                                                         ? `https://app.getkanal.com/inbox`
                                                                         : p.phone
