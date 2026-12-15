@@ -54,10 +54,10 @@ const fmtProduct = (raw) => {
     return parts.join(', ')
 }
 
-// Formatea "lunes por la tarde" → "Lunes (16-20h)"
+// Formatea "lunes por la tarde" → "Lunes (14-19h)"
 const fmtFranja = (raw) => {
     if (!raw) return null
-    const FRANJAS = { 'mañana': '9-14h', 'tarde': '16-20h', 'mediodía': '12-15h', 'noche': '19-22h' }
+    const FRANJAS = { 'mañana': '9-14h', 'tarde': '14-19h', 'mediodía': '12-15h', 'noche': '19-22h' }
     const DIAS = { 'lunes': 'Lunes', 'martes': 'Martes', 'miércoles': 'Miércoles', 'jueves': 'Jueves', 'viernes': 'Viernes', 'sábado': 'Sábado', 'domingo': 'Domingo', 'mañana': 'Mañana', 'hoy': 'Hoy' }
     const lower = raw.toLowerCase()
     let dia = null, franja = null
@@ -289,12 +289,12 @@ function parseOrderTotal(val) {
 const MRW_EMAIL = 'incidenciasmrw@mensajeriahuelva2020.es'
 const MRW_WEBHOOK = 'https://n8n.srv1263185.hstgr.cloud/webhook/mrw-incidencia'
 const DIAS_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
-// Tramos de reparto de MRW (L-V), en pasos de 30 min: mañana 09:00–14:00 y tarde 16:00–18:30.
+// Tramos de reparto de MRW (L-V), en pasos de 30 min: mañana 09:00–14:00 y tarde 14:00–19:00.
 // El repartidor necesita 3-4 h de margen → la entrega nunca es el mismo día (ver mrwEarliestDelivery).
 const MRW_TIME_SLOTS = (() => {
     const s = []
     for (let m = 540; m <= 840; m += 30) s.push(m)   // 09:00 → 14:00
-    for (let m = 960; m <= 1110; m += 30) s.push(m)  // 16:00 → 18:30
+    for (let m = 870; m <= 1140; m += 30) s.push(m)  // 14:30 → 19:00 (tarde 14-19)
     return s.map(m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`)
 })()
 
@@ -410,7 +410,7 @@ function mrwDateFromProfile(p) {
         const dt = ajustar(new Date(+isoDia[1], +isoDia[2] - 1, +isoDia[3]))
         // Franja en palabras (WhatsApp): "2026-12-16 · tarde" → tramos MRW
         const resto = raw.slice(isoDia[0].length).toLowerCase()
-        const franja = /tarde/.test(resto) ? ' de 16:00 a 18:30' : /ma(ñ|n)ana/.test(resto) ? ' de 09:00 a 14:00' : ''
+        const franja = /tarde/.test(resto) ? ' de 14:00 a 19:00' : /ma(ñ|n)ana/.test(resto) ? ' de 09:00 a 14:00' : ''
         return { texto: `${DIAS_SEM[dt.getDay()]} ${dt.getDate()}${franja}`, earliest, pidioCliente: true }
     }
     if (m) {
@@ -2761,7 +2761,7 @@ export default function SemaforoPage() {
                                 <b>Horario MRW (incidencias):</b> L-V 9:00–14:00 y 16:30–19:30.<br />
                                 Lo que entre <b>después de las 19:30</b> se gestiona al día siguiente laborable (no se puede entregar el mismo día).<br />
                                 <b>Viernes noche / sábado / domingo</b> → se gestiona el lunes, entrega del martes en adelante.<br />
-                                El repartidor necesita 3–4 h de margen y reparte L-V 9–14 y 16–18:30.
+                                El repartidor necesita 3–4 h de margen y reparte L-V 9–14 y 14–19.
                             </p>
                         )}
 
