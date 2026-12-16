@@ -434,6 +434,12 @@ function draftMrwMensaje(p) {
     // Mensaje redactado por la IA a partir de lo que escribió el cliente por WhatsApp
     const msgMrw = get('mensaje mrw')
     const tel = String(p.phone || '').replace(/[^0-9]/g, '').replace(/^34(?=\d{9}$)/, '')
+    // El cliente rechazó también la oferta con descuento → devolver
+    if (partes.some(t => /^devolver al remitente/i.test(t))) {
+        return 'El cliente rechaza el pedido. Por favor, devolver el envío al remitente.'
+    }
+    // Aceptó la oferta con descuento → nuevo importe contra reembolso
+    const nuevoImporte = get('nuevo importe')
     const lineas = []
     if (dirNueva) lineas.push(`El cliente nos indica la dirección completa correcta:\n${dirNueva.replace(/\s*\n\s*/g, ', ')}`)
     if (msgMrw) lineas.push(msgMrw)
@@ -442,6 +448,7 @@ function draftMrwMensaje(p) {
     if (recibe) lineas.push(`Recibe: ${recibe}.`)
     if (llamar) lineas.push(`Llamar antes de ir${tel ? ` al ${tel}` : ''}.`)
     if (nota) lineas.push(`Nota del cliente: ${nota}`)
+    if (nuevoImporte) lineas.push(`Por favor, cobrar el nuevo importe de ${nuevoImporte} contra reembolso.`)
     return lineas.join('\n')
 }
 
