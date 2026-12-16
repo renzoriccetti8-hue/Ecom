@@ -362,17 +362,11 @@ function bizDaysSince(t, now = new Date()) {
     }
     return n
 }
-// Entrega más temprana posible según el horario de incidencias de MRW.
-// Reglas: oficina L-V 9-14 y 16:30-19:30. Correo tras el corte (19:30) o en fin de
-// semana → se gestiona el siguiente día laborable. NUNCA mismo día → la entrega es el
-// día laborable siguiente al de gestión. Ej.: miércoles mañana → jueves; viernes
-// 20:00 / sábado / domingo → martes.
+// Entrega más temprana posible: nunca el mismo día → el siguiente día laborable (L-V).
 function mrwEarliestDelivery(now = nowMadrid()) {
-    const dow = now.getDay()
-    const isWeekend = dow === 0 || dow === 6
-    const afterCutoff = now.getHours() > 19 || (now.getHours() === 19 && now.getMinutes() >= 30)
-    const processDay = (isWeekend || afterCutoff) ? nextWorkingDay(now) : new Date(now)
-    return nextWorkingDay(processDay)
+    // Regla de Renzo (16-dic): nunca el mismo día; lo más pronto, el siguiente día laborable.
+    // (Se quitó el corte de las 19:30, que retrasaba un día más los correos enviados por la tarde.)
+    return nextWorkingDay(now)
 }
 // "Viernes 26 de 09:00 a 14:00"
 function mrwFechaTexto(date, hI = 9, hF = 14) {
