@@ -394,9 +394,7 @@ function mrwDateFromProfile(p) {
     // MRW no reparte el mismo día ni en fin de semana: si el cliente pide hoy, un día pasado
     // o un sábado/domingo, se pide el primer día laborable posible.
     const ajustar = (dt) => {
-        // Fecha pedida por el cliente: se respeta si es, como pronto, el siguiente día laborable.
-        // (El corte de las 19:30 solo se aplica a la sugerencia 'lo antes posible'.)
-        const min = nextWorkingDay(nowMadrid()); min.setHours(0, 0, 0, 0)
+        const min = mrwEarliestDelivery(); min.setHours(0, 0, 0, 0)
         let d = new Date(dt); d.setHours(0, 0, 0, 0)
         if (d < min) d = min
         while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1)
