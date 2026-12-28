@@ -1,0 +1,456 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+.rv { max-width: 1080px; margin: 0 auto; display: grid; gap: var(--cds-gap-lg, 20px); color: var(--color-fg); font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-body); }
+.rv h1, .rv h2, .rv p { margin: 0; }
+.rv-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: clamp(26px, 5vw, 36px); line-height: 1.15; text-wrap: balance; }
+.rv-lede { margin-top: 10px !important; font-size: var(--cds-font-size-heading); line-height: 1.45; max-width: 46em; }
+.rv-lede b, .rv-note b { font-weight: var(--cds-font-weight-medium, 500); font-variant-numeric: tabular-nums; }
+.rv-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.5; }
+.rv-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg, 20px); min-width: 0; display: grid; gap: 14px; align-content: start; }
+.rv-h { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium, 500); line-height: 1.3; text-wrap: balance; }
+.rv-hero { display: grid; grid-template-columns: minmax(200px, 270px) minmax(0, 1fr); gap: 20px 36px; align-items: center; }
+.rv-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: clamp(56px, 11vw, 84px); line-height: 1; white-space: nowrap; display: inline-block; min-width: 1.6em; }
+.rv-big + p { margin-top: 8px; line-height: 1.45; }
+.rv-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cds-gap-lg, 20px); }
+.rv-box { position: relative; min-width: 0; }
+.rv-stack { display: flex; gap: 2px; height: 34px; }
+.rv-stack.is-thin { height: 24px; }
+.rv-seg { min-width: 3px; border-radius: 2px; }
+.rv-seg:first-child { border-radius: 4px 2px 2px 4px; }
+.rv-seg:last-child { border-radius: 2px 4px 4px 2px; }
+.rv-ok { background: var(--color-ok); }
+.rv-open { background: var(--cds-chart-muted); }
+.rv-bad { background: var(--color-bad); }
+.rv-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.rv-stat { display: grid; gap: 3px; align-content: start; }
+.rv-lab { display: flex; align-items: center; gap: 7px; line-height: 1.3; }
+.rv-key { flex: none; width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; }
+.rv-key svg { width: 10px; height: 10px; fill: none; stroke: var(--color-panel); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rv-num { font-family: var(--font-anthropic-serif); font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; display: inline-block; min-width: 1.4em; }
+.rv-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.rv-sw { flex: none; width: 12px; height: 12px; border-radius: 3px; }
+.rv-groups { display: grid; gap: 18px; min-height: 130px; }
+.rv-group { display: grid; gap: 7px; }
+.rv-ghead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.rv-ghead strong { font-weight: var(--cds-font-weight-medium, 500); }
+.rv-counts { display: flex; gap: 2px; font-variant-numeric: tabular-nums; }
+.rv-counts span { min-width: 3px; }
+.rv-bars { display: grid; gap: 9px; }
+.rv-bars.is-9 { min-height: 300px; }
+#abiertas { grid-template-rows: auto 1fr; align-content: stretch; }
+.rv-bars.is-5 { min-height: 170px; }
+.rv-bar { display: grid; grid-template-columns: minmax(0, 11.5em) minmax(0, 1fr) 2.2em; gap: 10px; align-items: center; line-height: 1.25; }
+.rv-track { height: 18px; }
+.rv-fill { height: 100%; border-radius: 0 4px 4px 0; min-width: 3px; }
+.rv-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: var(--cds-font-weight-medium, 500); }
+.rv-daily { min-height: 250px; }
+.rv-daily svg { display: block; width: 100%; touch-action: pan-y; }
+.rv-daily .rv-tick text, .rv-tick { font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); fill: var(--cds-text-secondary); font-variant-numeric: tabular-nums; }
+.rv-tip { position: absolute; z-index: 2; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: 8px; padding: 8px 10px; font-size: var(--cds-font-size-caption); line-height: 1.5; width: max-content; max-width: min(240px, 100%); font-variant-numeric: tabular-nums; }
+.rv-tip div:first-child { font-weight: var(--cds-font-weight-medium, 500); }
+.rv-tip div + div { color: var(--cds-text-secondary); }
+.rv-kpis { display: flex; flex-wrap: wrap; gap: 12px 40px; }
+.rv-details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium, 500); }
+.rv-scroll { overflow-x: auto; margin-top: 14px; }
+.rv-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.rv-table caption { text-align: left; padding-bottom: 6px; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.rv-table th, .rv-table td { text-align: right; padding: 7px 0 7px 14px; border-bottom: 1px solid var(--color-border-line); font-weight: 400; }
+.rv-table th { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); vertical-align: bottom; }
+.rv-table th:first-child, .rv-table td:first-child { text-align: left; padding-left: 0; }
+@media (max-width: 720px) {
+  .rv-hero, .rv-two { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 460px) {
+  .rv-card { padding: 16px; }
+  .rv-stats { gap: 10px; }
+  .rv-stats .rv-lab { flex-direction: column; gap: 5px; }
+  .rv-num { font-size: 26px; }
+  .rv-lab { align-items: flex-start; }
+  .rv-bar { grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr) 2em; }
+}
+</style>
+
+<div class="rv">
+  <header>
+    <h1 class="rv-title" id="titulo">Pedidos recuperados vs incidencias</h1>
+    <p class="rv-lede">MRW ha marcado incidencia en <b data-draw="num" data-source="resumen" data-field="total" data-row="0">—</b> pedidos en diciembre: <b data-draw="num" data-source="resumen" data-field="recuperadas" data-row="0">—</b> se han recuperado, <b data-draw="num" data-source="resumen" data-field="perdidas" data-row="0">—</b> se han perdido y <b data-draw="num" data-source="resumen" data-field="abiertas" data-row="0">—</b> siguen abiertos.</p>
+    <p class="rv-muted" style="margin-top:8px">Incidencias a fecha de <span data-draw="corte" data-source="incidencias" data-field="corte" data-row="0">—</span>, según tu informe de diciembre. No se actualizan solas. Los cobros de abajo sí se leen en directo de tu hoja de conciliación.</p>
+  </header>
+
+  <section class="rv-card" id="recuperacion" data-embeddable>
+    <h2 class="rv-h">Cuántas incidencias se recuperan</h2>
+    <div class="rv-hero">
+      <div>
+        <span class="rv-big dash-skeleton" data-draw="num" data-source="resumen" data-field="pct_recuperadas_de_cerradas" data-row="0" data-fmt="pct0">—</span>
+        <p>de las incidencias ya cerradas acaban entregadas: <b data-draw="num" data-source="resumen" data-field="recuperadas" data-row="0">—</b> de <b data-draw="num" data-source="resumen" data-field="cerradas" data-row="0">—</b>.</p>
+      </div>
+      <div>
+        <div class="rv-box" style="min-height:34px" data-draw="reparto" data-source="resumen"></div>
+        <div class="rv-stats">
+          <div class="rv-stat">
+            <span class="rv-lab"><span class="rv-key rv-ok" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M1.5 5.5 4 8l4.5-6"/></svg></span>Recuperadas</span>
+            <span class="rv-num" data-draw="num" data-source="resumen" data-field="recuperadas" data-row="0">—</span>
+            <span class="rv-muted"><span data-draw="num" data-source="resumen" data-field="pct_recuperadas" data-row="0" data-fmt="pct1">—</span> · entregadas al final</span>
+          </div>
+          <div class="rv-stat">
+            <span class="rv-lab"><span class="rv-key rv-open" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M1.5 5h7"/></svg></span>Abiertas</span>
+            <span class="rv-num" data-draw="num" data-source="resumen" data-field="abiertas" data-row="0">—</span>
+            <span class="rv-muted"><span data-draw="num" data-source="resumen" data-field="pct_abiertas" data-row="0" data-fmt="pct1">—</span> · unos <span data-draw="num" data-source="resumen" data-field="euros_abiertas" data-row="0" data-fmt="eur">—</span> en juego</span>
+          </div>
+          <div class="rv-stat">
+            <span class="rv-lab"><span class="rv-key rv-bad" aria-hidden="true"><svg viewBox="0 0 10 10"><path d="m2 2 6 6M8 2 2 8"/></svg></span>Perdidas</span>
+            <span class="rv-num" data-draw="num" data-source="resumen" data-field="perdidas" data-row="0">—</span>
+            <span class="rv-muted"><span data-draw="num" data-source="resumen" data-field="pct_perdidas" data-row="0" data-fmt="pct1">—</span> · devueltas o destruidas</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="rv-note">Según cómo acaben las abiertas, la recuperación final quedará entre el <b data-draw="num" data-source="resumen" data-field="pct_final_minimo" data-row="0" data-fmt="pct0">—</b> (si se pierden todas) y el <b data-draw="num" data-source="resumen" data-field="pct_final_maximo" data-row="0" data-fmt="pct0">—</b> (si se entregan todas).</p>
+  </section>
+
+  <div class="rv-two">
+    <section class="rv-card" id="abiertas" data-embeddable>
+      <h2 class="rv-h">En qué punto están las abiertas</h2>
+      <div class="rv-box rv-bars is-9" data-draw="estados" data-source="abiertas_por_estado"></div>
+    </section>
+
+    <div style="display:grid;gap:var(--cds-gap-lg,20px);align-content:start;min-width:0">
+      <section class="rv-card" id="semaforo" data-embeddable>
+        <h2 class="rv-h">Dentro y fuera del Semáforo</h2>
+        <div class="rv-legend rv-muted">
+          <span class="rv-lab"><span class="rv-sw rv-ok" aria-hidden="true"></span>Recuperadas</span>
+          <span class="rv-lab"><span class="rv-sw rv-open" aria-hidden="true"></span>Abiertas</span>
+          <span class="rv-lab"><span class="rv-sw rv-bad" aria-hidden="true"></span>Perdidas</span>
+        </div>
+        <div class="rv-box rv-groups" data-draw="ambitos" data-source="por_ambito"></div>
+        <p class="rv-muted">El porcentaje es sobre las cerradas (<span data-draw="num" data-source="por_ambito" data-field="cerradas" data-where="ambito=En el Semáforo">—</span> dentro del Semáforo). Con pocas cerradas, una diferencia puede ser casualidad.</p>
+      </section>
+
+      <section class="rv-card" id="motivos" data-embeddable>
+        <h2 class="rv-h">Motivo de MRW en las que no responden</h2>
+        <div class="rv-box rv-bars is-5" data-draw="motivos" data-source="motivos_total"></div>
+        <p class="rv-muted">Son las <span data-draw="num" data-source="abiertas_por_estado" data-field="total" data-where="estado=Sin respuesta de la clienta">—</span> abiertas sin respuesta de la clienta.</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="rv-card" id="cobros" data-embeddable>
+    <h2 class="rv-h">Todos los envíos contra reembolso, por fecha de pedido</h2>
+    <div class="rv-kpis">
+      <div class="rv-stat"><span class="rv-num" data-draw="num" data-source="cobro_total" data-field="pct_cobrado" data-row="0" data-fmt="pct0">—</span><span class="rv-muted">cobrado por MRW</span></div>
+      <div class="rv-stat"><span class="rv-num" data-draw="num" data-source="cobro_total" data-field="cobrados" data-row="0">—</span><span class="rv-lab rv-muted"><span class="rv-sw" style="background:var(--rv-c1)" data-draw="swatch" aria-hidden="true"></span>cobrados</span></div>
+      <div class="rv-stat"><span class="rv-num" data-draw="num" data-source="cobro_total" data-field="sin_cobrar" data-row="0">—</span><span class="rv-lab rv-muted"><span class="rv-sw rv-open" aria-hidden="true"></span>sin cobrar todavía</span></div>
+    </div>
+    <div class="rv-box rv-daily" data-draw="diario" data-source="cobros"></div>
+    <p class="rv-muted">MRW liquida días después de entregar, así que los pedidos más recientes salen sin cobrar aunque vayan bien. Aquí no están los pagados con tarjeta. Este bloque va por fecha de pedido y el de arriba por incidencias marcadas en diciembre, así que no se puede dividir uno entre otro.</p>
+  </section>
+
+  <details class="rv-card rv-details" id="tablas">
+    <summary>Ver las cifras en tabla</summary>
+    <div class="rv-scroll">
+      <table class="rv-table" data-source="por_situacion" data-row-key="situacion">
+        <caption>Incidencias de diciembre por situación</caption>
+        <thead><tr><th data-field="situacion">Situación</th><th data-field="semaforo">En el Semáforo</th><th data-field="fuera">Fuera del Semáforo</th><th data-field="total">Total</th></tr></thead>
+        <tbody data-draw="tabla-situacion"></tbody>
+      </table>
+    </div>
+    <div class="rv-scroll">
+      <table class="rv-table" data-source="cobros" data-row-key="Fecha del pedido">
+        <caption>Envíos y cobros por fecha de pedido</caption>
+        <thead><tr><th data-field="Fecha del pedido">Fecha</th><th data-field="Pedidos enviados (total)">Enviados</th><th data-field="Pagados con tarjeta">Con tarjeta</th><th data-field="Cobrados por MRW">Cobrados</th><th data-field="Sin cobrar todavía">Sin cobrar</th></tr></thead>
+        <tbody data-draw="tabla-cobros"></tbody>
+      </table>
+    </div>
+  </details>
+</div>
+
+<script>
+dash.loader('cobros', {
+  description: 'Toma de la hoja «Total vs cobrado» una fila por fecha de pedido y deja fuera la fila Total.',
+  fn: ({answer, read}) => read.sheet(answer, {columns: ['Fecha del pedido', 'Pedidos enviados (total)', 'Pagados con tarjeta', 'Cobrados por MRW', 'Sin cobrar todavía']}),
+});
+
+dash.calc('resumen', {
+  inputs: ['incidencias'],
+  title: 'Recuperación de incidencias',
+  description: 'Totales y porcentajes de recuperadas, perdidas y abiertas. Cerradas = recuperadas + perdidas.',
+  fn: (incidencias) => {
+    const suma = (s) => incidencias.filter((r) => r.situacion === s).reduce((t, r) => t + Number(r.pedidos), 0);
+    const recuperadas = suma('Recuperadas'), perdidas = suma('Perdidas'), abiertas = suma('Abiertas');
+    const total = recuperadas + perdidas + abiertas, cerradas = recuperadas + perdidas;
+    const pct = (a, b) => (b ? (100 * a) / b : null);
+    return [{
+      total, recuperadas, perdidas, abiertas, cerradas,
+      pct_recuperadas_de_cerradas: pct(recuperadas, cerradas),
+      pct_recuperadas: pct(recuperadas, total),
+      pct_perdidas: pct(perdidas, total),
+      pct_abiertas: pct(abiertas, total),
+      pct_final_minimo: pct(recuperadas, total),
+      pct_final_maximo: pct(recuperadas + abiertas, total),
+      euros_abiertas: incidencias.filter((r) => r.situacion === 'Abiertas').reduce((t, r) => t + Number(r.euros_aprox || 0), 0),
+    }];
+  },
+});
+
+dash.calc('por_ambito', {
+  inputs: ['incidencias'],
+  title: 'Dentro y fuera del Semáforo',
+  description: 'Incidencias por situación en cada grupo y porcentaje recuperado sobre las cerradas.',
+  fn: (incidencias) => [...new Set(incidencias.map((r) => r.ambito))].map((ambito) => {
+    const n = (s) => incidencias.filter((r) => r.ambito === ambito && r.situacion === s).reduce((t, r) => t + Number(r.pedidos), 0);
+    const recuperadas = n('Recuperadas'), abiertas = n('Abiertas'), perdidas = n('Perdidas'), cerradas = recuperadas + perdidas;
+    return {ambito, recuperadas, abiertas, perdidas, cerradas, total: cerradas + abiertas, pct_recuperadas_de_cerradas: cerradas ? (100 * recuperadas) / cerradas : null};
+  }),
+});
+
+dash.calc('por_situacion', {
+  inputs: ['incidencias'],
+  title: 'Incidencias por situación',
+  description: 'La misma tabla del informe, con una fila de total.',
+  fn: (incidencias) => {
+    const n = (s, a) => incidencias.filter((r) => (!s || r.situacion === s) && (!a || r.ambito === a)).reduce((t, r) => t + Number(r.pedidos), 0);
+    return ['Recuperadas', 'Abiertas', 'Perdidas', 'Total'].map((situacion) => {
+      const s = situacion === 'Total' ? null : situacion;
+      return {situacion, semaforo: n(s, 'En el Semáforo'), fuera: n(s, 'Fuera del Semáforo'), total: n(s, null)};
+    });
+  },
+});
+
+dash.calc('abiertas_por_estado', {
+  inputs: ['abiertas'],
+  title: 'Abiertas por estado',
+  description: 'Suma de las abiertas de dentro y fuera del Semáforo en cada estado.',
+  fn: (abiertas) => [...new Set(abiertas.map((r) => r.estado))].map((estado) => {
+    const n = (a) => abiertas.filter((r) => r.estado === estado && r.ambito === a).reduce((t, r) => t + Number(r.pedidos), 0);
+    const semaforo = n('En el Semáforo'), fuera = n('Fuera del Semáforo');
+    return {estado, semaforo, fuera, total: semaforo + fuera};
+  }).sort((a, b) => b.total - a.total),
+});
+
+dash.calc('motivos_total', {
+  inputs: ['motivos'],
+  title: 'Motivos de las que no responden',
+  description: 'Suma de los motivos de MRW dentro y fuera del Semáforo.',
+  fn: (motivos) => [...new Set(motivos.map((r) => r.motivo))].map((motivo) => {
+    const n = (a) => motivos.filter((r) => r.motivo === motivo && r.ambito === a).reduce((t, r) => t + Number(r.pedidos), 0);
+    const semaforo = n('En el Semáforo'), fuera = n('Fuera del Semáforo');
+    return {motivo, semaforo, fuera, total: semaforo + fuera};
+  }).sort((a, b) => b.total - a.total),
+});
+
+dash.calc('cobro_total', {
+  inputs: ['cobros'],
+  title: 'Cobro de los contra reembolso',
+  description: 'Suma de todas las fechas de la hoja, sin los pagados con tarjeta.',
+  fn: (cobros) => {
+    const dias = cobros.filter((r) => { const f = r['Fecha del pedido']; return /^\d{4}-\d\d-\d\d/.test(String(f && f.date ? f.date : f)); });
+    const suma = (c) => dias.reduce((t, r) => t + Number(r[c] || 0), 0);
+    const cobrados = suma('Cobrados por MRW'), sin_cobrar = suma('Sin cobrar todavía');
+    const contra_reembolso = cobrados + sin_cobrar;
+    return [{contra_reembolso, cobrados, sin_cobrar, pct_cobrado: contra_reembolso ? (100 * cobrados) / contra_reembolso : null}];
+  },
+});
+</script>
+
+<script>
+const nf = (d) => new Intl.NumberFormat('es-ES', {useGrouping: 'always', minimumFractionDigits: d, maximumFractionDigits: d});
+const n0 = nf(0), n1 = nf(1);
+const FMT = {
+  int: (v) => n0.format(v),
+  pct0: (v) => n0.format(v) + '\u00a0%',
+  pct1: (v) => n1.format(v) + '\u00a0%',
+  eur: (v) => n0.format(v) + '\u00a0€',
+};
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const iso = (v) => String(v && v.date ? v.date : v).slice(0, 10);
+const dia = (s) => { const [, m, d] = s.split('-').map(Number); return d + ' ' + MES[m - 1]; };
+
+const div = (cls, text) => { const e = document.createElement('div'); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+/* true when there are rows to draw; otherwise leaves the right placeholder */
+function ready(el, src) {
+  el.classList.toggle('dash-skeleton', src.status === 'loading');
+  if (src.status === 'ok' && src.data && src.data.length) return true;
+  el.replaceChildren();
+  if (src.status === 'error') el.append(div('rv-muted', 'No se han podido cargar estos datos.'));
+  else if (src.status === 'ok') el.append(div('rv-muted', 'Sin datos.'));
+  return false;
+}
+
+function addTip(box) {
+  const tip = div('rv-tip');
+  tip.hidden = true;
+  box.append(tip);
+  return {
+    show(lines, x, y) {
+      tip.replaceChildren(...lines.map((l) => div('', l)));
+      tip.hidden = false;
+      const w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.left = Math.max(0, Math.min(box.clientWidth - w, x - w / 2)) + 'px';
+      tip.style.top = (y - h - 10 < -40 ? y + 18 : y - h - 10) + 'px';
+    },
+    hide() { tip.hidden = true; },
+  };
+}
+function hover(node, box, tip, lines) {
+  const move = (e) => { const b = box.getBoundingClientRect(); tip.show(lines, e.clientX - b.left, node.getBoundingClientRect().top - b.top); };
+  node.addEventListener('pointermove', move);
+  node.addEventListener('pointerdown', move);
+  node.addEventListener('pointerleave', tip.hide);
+}
+
+dash.draw('num', (el) => {
+  const src = dash.data(el.dataset.source);
+  el.classList.toggle('dash-skeleton', src.status === 'loading');
+  let v = null;
+  if (src.status === 'ok' && Array.isArray(src.data)) {
+    let row = src.data[Number(el.dataset.row || 0)];
+    if (el.dataset.where) {
+      const i = el.dataset.where.indexOf('=');
+      row = src.data.find((r) => String(r[el.dataset.where.slice(0, i)]) === el.dataset.where.slice(i + 1));
+    }
+    if (row) v = row[el.dataset.field];
+  }
+  el.textContent = v == null ? '—' : FMT[el.dataset.fmt || 'int'](Number(v));
+});
+
+dash.draw('corte', (el) => {
+  const src = dash.data('incidencias');
+  const c = src.status === 'ok' && src.data[0] ? String(src.data[0].corte) : '';
+  if (!c) { el.textContent = '—'; return; }
+  const [y, m, d] = c.slice(0, 10).split('-').map(Number);
+  el.textContent = d + ' de ' + MESES[m - 1] + ' de ' + y + ', ' + c.slice(11, 16);
+});
+
+const PARTES = [['recuperadas', 'Recuperadas', 'rv-ok'], ['abiertas', 'Abiertas', 'rv-open'], ['perdidas', 'Perdidas', 'rv-bad']];
+function stack(row, box, tip, thin, quien) {
+  const bar = div('rv-stack' + (thin ? ' is-thin' : ''));
+  bar.setAttribute('role', 'img');
+  bar.setAttribute('aria-label', quien + ': ' + PARTES.map(([k, l]) => l + ' ' + row[k]).join(', '));
+  for (const [k, l, c] of PARTES) {
+    if (!row[k]) continue;
+    const s = div('rv-seg ' + c);
+    s.style.flex = row[k] + ' 1 0';
+    hover(s, box, tip, [l + ': ' + n0.format(row[k]), n1.format((100 * row[k]) / row.total) + '\u00a0% de ' + n0.format(row.total)]);
+    bar.append(s);
+  }
+  return bar;
+}
+
+dash.draw('reparto', (el) => {
+  const src = dash.data('resumen');
+  if (!ready(el, src)) return;
+  el.replaceChildren();
+  const tip = addTip(el);
+  el.prepend(stack(src.data[0], el, tip, false, 'Incidencias'));
+});
+
+dash.draw('ambitos', (el) => {
+  const src = dash.data('por_ambito');
+  if (!ready(el, src)) return;
+  el.replaceChildren();
+  const tip = addTip(el);
+  for (const row of src.data) {
+    const g = div('rv-group'), h = div('rv-ghead');
+    const name = document.createElement('strong');
+    name.textContent = row.ambito;
+    const rate = document.createElement('span');
+    rate.textContent = row.pct_recuperadas_de_cerradas == null ? 'ninguna cerrada' : FMT.pct0(row.pct_recuperadas_de_cerradas) + ' recuperado';
+    h.append(name, rate);
+    const counts = div('rv-counts rv-muted');
+    for (const [k] of PARTES) {
+      const s = document.createElement('span');
+      s.style.flex = row[k] + ' 1 0';
+      s.textContent = n0.format(row[k]);
+      counts.append(s);
+    }
+    g.append(h, stack(row, el, tip, true, row.ambito), counts);
+    el.append(g);
+  }
+});
+
+function bars(id, key) {
+  return (el) => {
+    const src = dash.data(id);
+    if (!ready(el, src)) return;
+    el.replaceChildren();
+    const tip = addTip(el);
+    const max = d3.max(src.data, (r) => r.total);
+    for (const r of src.data) {
+      const row = div('rv-bar'), track = div('rv-track'), fill = div('rv-fill');
+      fill.style.width = (max ? (100 * r.total) / max : 0) + '%';
+      fill.style.background = dash.colors[0];
+      track.append(fill);
+      row.append(div('', r[key]), track, div('rv-val', n0.format(r.total)));
+      hover(row, el, tip, [r[key] + ': ' + n0.format(r.total), 'En el Semáforo: ' + n0.format(r.semaforo), 'Fuera del Semáforo: ' + n0.format(r.fuera)]);
+      el.append(row);
+    }
+  };
+}
+dash.draw('estados', bars('abiertas_por_estado', 'estado'));
+dash.draw('motivos', bars('motivos_total', 'motivo'));
+dash.draw('swatch', (el) => { el.style.background = dash.colors[0]; });
+
+dash.draw('diario', (el) => {
+  const src = dash.data('cobros');
+  if (!ready(el, src)) return;
+  const rows = src.data.map((r) => ({d: iso(r['Fecha del pedido']), c: Number(r['Cobrados por MRW'] || 0), s: Number(r['Sin cobrar todavía'] || 0)}))
+    .filter((r) => /^\d{4}-\d\d-\d\d$/.test(r.d)).sort((a, b) => (a.d < b.d ? -1 : 1));
+  el.replaceChildren();
+  const W = el.clientWidth, H = 250, m = {t: 10, r: 4, b: 26, l: 30};
+  const x = d3.scaleBand(rows.map((r) => r.d), [m.l, W - m.r]).paddingInner(0.22).paddingOuter(0.1);
+  const y = d3.scaleLinear([0, d3.max(rows, (r) => r.c + r.s) || 1], [H - m.b, m.t]).nice(4);
+  const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('viewBox', [0, 0, W, H]).attr('role', 'img')
+    .attr('aria-label', 'Barras por fecha de pedido: contra reembolso cobrados y sin cobrar. Las cifras están en la tabla del final.');
+  for (const t of y.ticks(4)) {
+    svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(t)).attr('y2', y(t)).style('stroke', t ? 'var(--cds-chart-grid)' : 'var(--cds-chart-axis)');
+    svg.append('text').attr('class', 'rv-tick').attr('x', m.l - 7).attr('y', y(t)).attr('dy', '0.32em').attr('text-anchor', 'end').text(n0.format(t));
+  }
+  const bw = x.bandwidth(), rad = Math.min(4, bw / 3);
+  const top = (px, y0, y1) => { const r = Math.min(rad, y1 - y0); return `M${px},${y1}V${y0 + r}Q${px},${y0} ${px + r},${y0}H${px + bw - r}Q${px + bw},${y0} ${px + bw},${y0 + r}V${y1}Z`; };
+  const band = svg.append('rect').attr('y', m.t).attr('height', H - m.b - m.t).attr('width', x.step()).style('fill', 'var(--cds-chart-grid)').style('opacity', 0);
+  for (const r of rows) {
+    const px = x(r.d), yc = y(r.c), yt = y(r.c + r.s), gap = r.c && r.s ? 2 : 0;
+    if (r.c) svg.append('path').attr('d', r.s ? `M${px},${y(0)}V${yc}H${px + bw}V${y(0)}Z` : top(px, yc, y(0))).style('fill', dash.colors[0]);
+    if (r.s) svg.append('path').attr('d', top(px, yt, Math.max(yt + 1, yc - gap))).style('fill', 'var(--cds-chart-muted)');
+  }
+  const each = Math.max(1, Math.ceil(52 / x.step()));
+  rows.forEach((r, i) => {
+    if (i % each) return;
+    const cx = x(r.d) + bw / 2;
+    if (cx > W - 20) return;
+    svg.append('text').attr('class', 'rv-tick').attr('x', cx).attr('y', H - 7).attr('text-anchor', 'middle').text(dia(r.d));
+  });
+  const tip = addTip(el);
+  const at = (e) => {
+    const i = Math.max(0, Math.min(rows.length - 1, Math.floor((d3.pointer(e, svg.node())[0] - m.l) / x.step())));
+    const r = rows[i], n = r.c + r.s;
+    band.attr('x', x(r.d) - (x.step() - bw) / 2).style('opacity', 0.6);
+    tip.show([dia(r.d) + ' · ' + n0.format(n) + ' contra reembolso', 'Cobrados: ' + n0.format(r.c) + (n ? ' (' + FMT.pct0((100 * r.c) / n) + ')' : ''), 'Sin cobrar: ' + n0.format(r.s)], x(r.d) + bw / 2, y(n));
+  };
+  svg.on('pointermove', at).on('pointerdown', at).on('pointerleave', () => { tip.hide(); band.style('opacity', 0); });
+});
+
+function filas(id, cols, key) {
+  return (el) => {
+    const src = dash.data(id);
+    el.replaceChildren();
+    if (src.status !== 'ok') return;
+    for (const r of src.data) {
+      if (id === 'cobros' && !/^\d{4}-\d\d-\d\d$/.test(iso(r[key]))) continue;
+      const tr = document.createElement('tr');
+      tr.dataset.key = String(r[key]);
+      cols.forEach((c, i) => {
+        const td = document.createElement('td');
+        td.textContent = i ? n0.format(Number(r[c] || 0)) : id === 'cobros' ? dia(iso(r[c])) : r[c];
+        tr.append(td);
+      });
+      el.append(tr);
+    }
+  };
+}
+dash.draw('tabla-situacion', filas('por_situacion', ['situacion', 'semaforo', 'fuera', 'total'], 'situacion'));
+dash.draw('tabla-cobros', filas('cobros', ['Fecha del pedido', 'Pedidos enviados (total)', 'Pagados con tarjeta', 'Cobrados por MRW', 'Sin cobrar todavía'], 'Fecha del pedido'));
+</script>
